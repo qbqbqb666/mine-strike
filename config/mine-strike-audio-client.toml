@@ -1,0 +1,31 @@
+#Master switch. Restart Minecraft after changing audio settings.
+enabled = true
+#Request HRTF from Minecraft's OpenAL device without editing options.txt.
+preferHrtf = true
+#Keep combat sounds at their actual world positions instead of reflected positions.
+directPosition = true
+#Spatialize remote combat sources, including stereo buffers, using AL_SOFT_source_spatialize.
+spatializeStereo = true
+adjustAttenuation = true
+#Minimum client-side footstep attenuation range. Cannot recover packets not received.
+#Range: 16.0 ~ 64.0
+footstepRange = 32.0
+#Remote TaCZ shot falloff exponent; original is 2. Does not extend the server's sound range.
+#Range: 0.5 ~ 2.0
+taczFalloffExponent = 1.0
+#Range: 0.0 ~ 2.0
+footstepVolume = 1.0
+#Range: 0.0 ~ 2.0
+gunVolume = 1.0
+#Remote engine/track volume. Occupied local vehicle is excluded.
+#Range: 0.0 ~ 2.0
+vehicleVolume = 0.7
+#Limit old shot tails per identified shooter and sound; never reject a new shot.
+limitShotTails = true
+#Remove auxiliary reverb sends from selected footsteps and remote shots, keeping direct occlusion filters.
+dryCombatSounds = true
+#Range: 1 ~ 16
+maxShotTails = 3
+#Log selected sound requests and source starts. Can be noisy; disabled by default.
+diagnostics = false
+
