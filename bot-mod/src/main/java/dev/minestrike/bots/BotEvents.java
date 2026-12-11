@@ -1,0 +1,121 @@
+package dev.minestrike.bots;
+
+import net.minecraft.commands.Commands;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.*;
+import net.minecraft.world.level.ClipContext;
+import net.minecraftforge.event.*;
+import net.minecraftforge.event.entity.living.*;
+import net.minecraftforge.event.entity.player.*;
+import net.minecraftforge.event.entity.*;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
+import net.minecraftforge.event.level.*;
+import net.minecraftforge.event.server.*;
+import net.minecraftforge.eventbus.api.*;
+import net.minecraftforge.fml.common.Mod;
+import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
+import java.util.*;
+
+@Mod.EventBusSubscriber(modid=BotMod.ID)
+public final class BotEvents {
+    @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
+        var root=Commands.m_82127_("csbot");
+        for(String action:List.of("enter","exit","add","move","shoot","clear","status"))
+            root.then(Commands.m_82127_(action).executes(c->run(c.getSource().m_81375_(),action)));
+        e.getDispatcher().register(root);
+    }
+    private static int run(ServerPlayer p,String action) {
+        if(action.equals("enter")) { TestSessions.enter(p);return 1; }
+        if(action.equals("exit")) { TestSessions.exit(p);return 1; }
+        if(!TestSessions.active(p)) { TestSessions.message(p,"请先通过F6第三入口进入人机测试。");return 0; }
+        try {
+            if(action.equals("add")) {
+                long count=p.m_9236_().m_6443_(TestBot.class,p.m_20191_().m_82400_(128),b->p.m_20148_().equals(b.owner)).size();
+                if(count>=16)throw new IllegalArgumentException("首版每人最多16个bot；可用 /csbot clear 清理。");
+                var gun=BotEquipment.copy(p);TestBot bot=BotMod.BOT.get().m_20615_(p.m_9236_());
+                if(bot==null)throw new IllegalStateException("bot实体创建失败");
+                bot.setup(p,gun);
+                if(!p.m_9236_().m_7967_(bot))throw new IllegalStateException("bot生成被事件取消");
+                TestSessions.message(p,"已生成 "+bot.team().toUpperCase()+" bot；移动/射击关闭。对准它使用 /csbot move 或 shoot。");
+            } else if(action.equals("clear")) {
+                TestSessions.removeOwned(p);TestSessions.message(p,"已清理你生成的测试bot。");
+            } else {
+                TestBot bot=target(p);
+                if(bot==null)throw new IllegalArgumentException("请对准20格内、无遮挡的本人测试bot。");
+                if(action.equals("move"))bot.toggleMove();
+                if(action.equals("shoot"))bot.toggleShoot();
+                TestSessions.message(p,"bot "+bot.team().toUpperCase()+" 移动="+bot.moving+" 射击="+bot.shooting
+                    +" | "+bot.navigation+" | "+bot.fire);
+            }
+            return 1;
+        } catch(RuntimeException ex) { TestSessions.message(p,ex.getMessage()==null?"指令执行失败":ex.getMessage());return 0; }
+    }
+    public static TestBot target(ServerPlayer p) {
+        Vec3 start=p.m_146892_(),end=start.m_82549_(p.m_20252_(1).m_82490_(20));
+        var wall=p.m_9236_().m_45547_(new ClipContext(start,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
+        double best=start.m_82557_(wall.m_82450_());TestBot result=null;
+        for(TestBot b:p.m_9236_().m_6443_(TestBot.class,p.m_20191_().m_82400_(21),b->p.m_20148_().equals(b.owner)&&b.m_6084_())) {
+            Optional<Vec3> hit=b.m_20191_().m_82400_(.06).m_82371_(start,end);
+            if(hit.isPresent()&&start.m_82557_(hit.get())<=best) { best=start.m_82557_(hit.get());result=b; }
+        }
+        return result;
+    }
+    @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) { if(e.getEntity() instanceof ServerPlayer p)TestSessions.recover(p); }
+    @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
+    @SubscribeEvent public static void changed(PlayerEvent.PlayerChangedDimensionEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
+    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { TestSessions.stop(e.getServer()); }
+    @SubscribeEvent public static void rosters(TickEvent.ServerTickEvent e) {
+        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) TestSessions.syncRosters(e.getServer());
+    }
+    @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
+        if(e.phase==TickEvent.Phase.END&&e.player instanceof ServerPlayer p&&TestSessions.active(p)) {
+            p.m_36324_().m_38705_(20);
+            if(p.m_9236_()!=TestSessions.get(p).map().getServerLevel())TestSessions.exit(p);
+        }
+    }
+    @SubscribeEvent public static void joined(EntityJoinLevelEvent e) {
+        if(!e.getLevel().f_46443_ && TestSessions.expiredEntity(e.getEntity())) { e.setCanceled(true);return; }
+        if(!e.getLevel().f_46443_&&e.getEntity() instanceof TestBot bot&&bot.owner==null)e.setCanceled(true);
+        if(!e.getLevel().f_46443_&&e.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile projectile
+                &&projectile.m_19749_() instanceof ServerPlayer p&&TestSessions.active(p))
+            TestSessions.markOwned(projectile,p);
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void hurt(LivingHurtEvent e) {
+        Entity attacker=e.getSource().m_7639_();String a=attacker instanceof LivingEntity l?TestSessions.team(l):"";
+        String b=TestSessions.team(e.getEntity());
+        if(attacker instanceof TestBot&&b.isEmpty())e.setCanceled(true);
+        else if(!a.isEmpty()&&a.equals(b))e.setCanceled(true);
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST) public static void death(LivingDeathEvent e) {
+        if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))e.setCanceled(true);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void gunDamage(EntityHurtByGunEvent.Pre e) {
+        if(e.getHurtEntity() instanceof TestBot bot&&bot.combat!=null) {
+            int region=BotHits.region(e.getHurtEntity());
+            if(e.isHeadShot())e.setHeadshotMultiplier((float)bot.combat.multiplier(1));
+            else if(region>=0)e.setBaseAmount((float)(e.getBaseAmount()*bot.combat.multiplier(region)));
+        }
+    }
+    @SubscribeEvent public static void toss(ItemTossEvent e) {
+        if(e.getPlayer() instanceof ServerPlayer p&&TestSessions.active(p)) {
+            TestSessions.markOwned(e.getEntity(),p);
+        }
+    }
+    @SubscribeEvent public static void pickup(EntityItemPickupEvent e) {
+        if(!TestSessions.canPickup(e.getItem(),e.getEntity()))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void place(BlockEvent.EntityPlaceEvent e) {
+        if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void breakBlock(BlockEvent.BreakEvent e) {
+        if(e.getPlayer() instanceof ServerPlayer p&&TestSessions.active(p))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void container(PlayerInteractEvent.RightClickBlock e) {
+        if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void explosion(ExplosionEvent.Detonate e) {
+        if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel l&&TestSessions.busyWorld(l))e.getAffectedBlocks().clear();
+    }
+    private BotEvents() {}
+}

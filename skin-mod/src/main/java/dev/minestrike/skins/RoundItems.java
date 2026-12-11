@@ -33,10 +33,14 @@ public final class RoundItems {
         // Templates have no issued-round marker and must never be removed by runtime cleanup.
         return tag != null && tag.m_128441_(EPOCH) && !activeRounds.contains(tag.m_128461_(EPOCH));
     }
+    public static String beginTemporaryRound() {
+        String id = UUID.randomUUID().toString();
+        active.add(id);
+        return id;
+    }
+    public static void endTemporaryRound(String id) { active.remove(id); }
     private static String epoch(CSGameMap map) {
-        return rounds.computeIfAbsent(map, key -> {
-            String id = UUID.randomUUID().toString(); active.add(id); return id;
-        });
+        return rounds.computeIfAbsent(map, key -> beginTemporaryRound());
     }
     public static ItemStack issue(ItemStack source, ServerPlayer player) {
         ItemStack granted = ShopDeployments.issue(source, player);

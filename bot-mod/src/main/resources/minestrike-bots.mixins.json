@@ -1,0 +1,39 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.minestrike.bots.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "TestRulesMixin$Agents",
+    "TestRulesMixin$Combat",
+    "TestRulesMixin$Match",
+    "TestRulesMixin$Health",
+    "PlayerSaveAccess",
+    "BotHitMixin$Trace",
+    "BotHitMixin$Damage",
+    "BotHitMixin$Superb",
+    "PracticeGameMixin$SkinMap",
+    "PracticeGameMixin$PlayerShop",
+    "PracticeGameMixin$ShopPacket",
+    "PracticeGameMixin$ReplaceGun",
+    "PracticeGameMixin$Drop",
+    "PracticeGameMixin$Pickup",
+    "PracticeGameMixin$ItemEpoch",
+    "PracticeGameMixin$ShopSync"
+  ],
+  "client": [
+    "TestMenuMixin",
+    "BotRenderMixin$Context",
+    "BotRenderMixin$Armor",
+    "BotGeoArmorMixin",
+    "PracticeClientMixin$Game",
+    "PracticeClientMixin$ShopKey",
+    "PracticeClientMixin$RoundInput",
+    "PracticeClientMixin$RoundClock",
+    "PracticeClientMixin$LobbyUpdates",
+    "PracticeClientMixin$Radar"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

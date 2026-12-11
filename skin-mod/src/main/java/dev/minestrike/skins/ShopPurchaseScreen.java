@@ -19,13 +19,13 @@ public final class ShopPurchaseScreen extends ShopPanelScreen {
         m_142416_(ShopVisuals.button(left+panelWidth-136,top+24,110,30,"返回游戏",ct,b->m_7379_()));
     }
     @Override public void m_86600_() {
-        if(CSClientData.isStart&&!CSClientData.canOpenShop) m_7379_();
+        if(ExpandedShopClient.practiceTeam.isEmpty()&&CSClientData.isStart&&!CSClientData.canOpenShop) m_7379_();
     }
     @Override protected void drawPanel(GuiGraphics g,int mx,int my,float tick) {
         ShopVisuals.panel(g,left,top,panelWidth,panelHeight,ct);
         ShopVisuals.heading(g,(ct?"CT / 反恐精英":"T / 恐怖分子")+"  ·  装备补给",left+24,top+24,ShopVisuals.accent(ct));
-        ShopVisuals.text(g,"可用资金 $ "+CSClientData.getMoney(),left+24,top+46,ShopVisuals.TEXT);
-        ShopVisuals.text(g,"购买时间 "+CSClientData.shopCloseTime+" 秒",left+260,top+46,ShopVisuals.MUTED);
+        ShopVisuals.text(g,ExpandedShopClient.practiceTeam.isEmpty()?"可用资金 $ "+CSClientData.getMoney():"免费购买",left+24,top+46,ShopVisuals.TEXT);
+        ShopVisuals.text(g,ExpandedShopClient.practiceTeam.isEmpty()?"购买时间 "+CSClientData.shopCloseTime+" 秒":"购买时间不限",left+260,top+46,ShopVisuals.MUTED);
         for(int col=0;col<6;col++) {
             int x=left+24+col*CELL;
             ShopVisuals.heading(g,ShopVisuals.NAMES[col],x+8,top+84,ShopVisuals.accent(ct));

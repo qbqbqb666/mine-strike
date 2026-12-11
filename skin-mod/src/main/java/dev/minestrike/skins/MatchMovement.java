@@ -77,8 +77,8 @@ public final class MatchMovement {
             var global = com.phasetranscrystal.fpsmatch.common.client.FPSMClient.getGlobalData();
             Object key = mc.f_91074_ != null && mc.f_91073_ != null && global.equalsGame("cs") && !global.isSpectator()
                     ? new InputContext(mc.f_91074_, mc.f_91073_) : null;
-            boolean frozen = com.phasetranscrystal.blockoffensive.client.data.CSClientData.isWaiting
-                    || com.phasetranscrystal.blockoffensive.client.data.CSClientData.isPause;
+            boolean frozen = ExpandedShopClient.practiceTeam.isEmpty() && (com.phasetranscrystal.blockoffensive.client.data.CSClientData.isWaiting
+                    || com.phasetranscrystal.blockoffensive.client.data.CSClientData.isPause);
             boolean ready = event.phase == net.minecraftforge.event.TickEvent.Phase.END && mc.m_91302_() && mc.f_91080_ == null;
             if (!unlockKeys.update(key, frozen, ready)) return;
             var options = mc.f_91066_;

@@ -131,20 +131,22 @@ public final class SkinSelectionFragment extends Fragment {
         teamCT.setOnClickListener(v -> lobbyAction("ct"));
         sides.addView(teamT, cell(sides, 42, 1)); sides.addView(teamCT, cell(sides, 42, 1));
         matchPane.addView(sides, new LinearLayout.LayoutParams(-1, panel.dp(50)));
-        matchPane.addView(tile(context, "游戏准备", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
-        readyInfo = tile(context, "", null, false, matchViewport);
-        matchPane.addView(readyInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
-        readyButton = tile(context, "准备游戏", null, true, matchViewport);
-        readyButton.setOnClickListener(v -> lobbyAction("ready"));
-        matchPane.addView(readyButton, new LinearLayout.LayoutParams(-1, panel.dp(42)));
-        matchPane.addView(tile(context, "发起结束游戏", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
-        endInfo = tile(context, "", null, false, matchViewport);
-        matchPane.addView(endInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
-        endButton = tile(context, "发起结束游戏", null, true, matchViewport);
-        endButton.setOnClickListener(v -> lobbyAction("end"));
-        matchPane.addView(endButton, new LinearLayout.LayoutParams(-1, panel.dp(42)));
-        lobbyMessage = tile(context, "", null, false, matchViewport);
-        matchPane.addView(lobbyMessage, new LinearLayout.LayoutParams(-1, panel.dp(36)));
+        if (ExpandedShopClient.practiceTeam.isEmpty()) {
+            matchPane.addView(tile(context, "游戏准备", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
+            readyInfo = tile(context, "", null, false, matchViewport);
+            matchPane.addView(readyInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
+            readyButton = tile(context, "准备游戏", null, true, matchViewport);
+            readyButton.setOnClickListener(v -> lobbyAction("ready"));
+            matchPane.addView(readyButton, new LinearLayout.LayoutParams(-1, panel.dp(42)));
+            matchPane.addView(tile(context, "发起结束游戏", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
+            endInfo = tile(context, "", null, false, matchViewport);
+            matchPane.addView(endInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
+            endButton = tile(context, "发起结束游戏", null, true, matchViewport);
+            endButton.setOnClickListener(v -> lobbyAction("end"));
+            matchPane.addView(endButton, new LinearLayout.LayoutParams(-1, panel.dp(42)));
+            lobbyMessage = tile(context, "", null, false, matchViewport);
+            matchPane.addView(lobbyMessage, new LinearLayout.LayoutParams(-1, panel.dp(36)));
+        }
         PixelTile back = tile(context, "返回游戏", null, true, matchViewport);
         back.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
         matchPane.addView(back, new LinearLayout.LayoutParams(-1, panel.dp(42)));
@@ -206,6 +208,14 @@ public final class SkinSelectionFragment extends Fragment {
     public void receiveLobby(MatchLobby.State state) { lobby = state; refreshLobby(); }
     private void refreshLobby() {
         if (roomInfo == null) return;
+        String practiceTeam = ExpandedShopClient.practiceTeam;
+        if (!practiceTeam.isEmpty()) {
+            roomInfo.label = "Dust2 人机对战 · 当前阵营 " + practiceTeam.toUpperCase(Locale.ROOT);
+            teamT.chosen = practiceTeam.equals("t");
+            teamCT.chosen = practiceTeam.equals("ct");
+            return;
+        }
+        if (readyInfo == null) return;
         boolean available = lobby != null && lobby.available();
         boolean started = available && lobby.started();
         String team = lobby == null ? "" : lobby.team();

@@ -16,6 +16,29 @@ import java.util.HashMap;
 public final class ExpandedShopClient {
     private static int[] counts={5,5,5,5,5,0};
     private static final Map<Integer, ShopBundles.View> bundles = new HashMap<>();
+    private static int[] savedCounts;
+    private static Map<Integer, ShopBundles.View> savedBundles;
+    public static volatile String practiceTeam = "";
+
+    public static void practice(String team) {
+        if (team.isEmpty()) {
+            if (savedCounts != null) {
+                counts = savedCounts;
+                bundles.clear();
+                bundles.putAll(savedBundles);
+            }
+            savedCounts = null;
+            savedBundles = null;
+        } else {
+            if (savedCounts == null) {
+                savedCounts = counts.clone();
+                savedBundles = Map.copyOf(bundles);
+            }
+            counts = new int[6];
+            bundles.clear();
+        }
+        practiceTeam = team;
+    }
     public static int bundleCount(int column, int row) {
         var view = bundles.get(ShopRows.index(row, column));
         return view == null ? 1 : view.count();
