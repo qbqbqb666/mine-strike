@@ -9,6 +9,13 @@ import java.util.UUID;
 
 public class PracticeFlowTest {
     public static void main(String[] args) {
+        assert TestSessions.sameItemRoom("room-a","room-a");
+        assert !TestSessions.sameItemRoom("room-a","room-b");
+        assert !TestSessions.sameItemRoom("room-a","");
+        assert !TestSessions.sameItemRoom("","room-a");
+        assert TestSessions.sameItemRoom("","");
+        System.out.println("PASS: item handoff within room and isolation from lobby and other rooms");
+
         UUID human = UUID.randomUUID(), bot = UUID.randomUUID();
         var members = List.of(new BotNetwork.Member(human,"测试玩家","ct",1),
                 new BotNetwork.Member(bot,"T BOT","t",.45f));

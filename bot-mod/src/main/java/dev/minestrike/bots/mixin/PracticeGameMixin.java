@@ -108,6 +108,27 @@ public final class PracticeGameMixin {
         }
     }
 
+    @Mixin(value=Player.class,remap=false)
+    public static abstract class ObjectiveTouch {
+        @Redirect(method="m_36277_",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/Entity;m_6123_(Lnet/minecraft/world/entity/player/Player;)V"))
+        private void bots$touch(Entity entity,Player player){TestSessions.touch(entity,player);}
+    }
+    @Mixin(value=FPSMCore.class,remap=false)
+    public static abstract class PickupMap {
+        @Inject(method="getMapByPlayer",at=@At("HEAD"),cancellable=true)
+        private void bots$map(Player p,CallbackInfoReturnable<Optional<BaseMap>> ci){
+            var room=TestSessions.pickupRoom(p);if(room!=null)ci.setReturnValue(Optional.of(room.map()));
+        }
+    }
+    @Mixin(value=com.phasetranscrystal.fpsmatch.core.map.MapTeams.class,remap=false)
+    public static abstract class PickupTeam {
+        @Inject(method="getTeamByPlayer(Lnet/minecraft/world/entity/player/Player;)Ljava/util/Optional;",at=@At("HEAD"),cancellable=true)
+        private void bots$team(Player p,CallbackInfoReturnable<Optional<com.phasetranscrystal.fpsmatch.core.map.BaseTeam>> ci){
+            var room=TestSessions.pickupRoom(p);
+            if(room!=null&&room.map().getMapTeams()==(Object)this)
+                ci.setReturnValue(Optional.of(room.team().equals("t")?room.map().getTTeam():room.map().getCTTeam()));
+        }
+    }
     @Mixin(value=MatchDropEntity.class,remap=false)
     public static abstract class Pickup {
         @Redirect(method="m_6123_",at=@At(value="INVOKE",target="Lcom/phasetranscrystal/fpsmatch/core/FPSMCore;getMapByPlayer(Lnet/minecraft/world/entity/player/Player;)Ljava/util/Optional;"))

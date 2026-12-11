@@ -1,6 +1,6 @@
 # Mine-Strike 人机对战（测试阶段）0.1.0
 
-MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、TaCZ、FPSMatch/BlockOffensive、ModernUI和护甲模组。客户端与房主/服务端须安装同版新JAR。测试网络协议 2；需同时更新本次构建的 minestrike_skins 与 minestrike_bots。
+MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、TaCZ、FPSMatch/BlockOffensive、ModernUI和护甲模组。客户端与房主/服务端须安装同版新JAR。测试网络协议 2。第一阶段动作由 minestrike_bots 提供，依赖本 PCL 实例现有的 minestrike_skins。
 
 ## 进入与操作
 
@@ -11,13 +11,31 @@ MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、
 5. 走开几步、对准20格内无遮挡的本人bot，`/csbot move` 切换移动，`/csbot shoot` 切换射击。再次执行关闭，两项独立。
 6. M切到敌方，bot保持生成时阵营。启用shoot的bot只射击同测试模式中可见的敌方玩家/bot；未开move时原地瞄准，不自动追击。子弹打空正常换弹/拉栓，总弹量耗尽停止射击。
 7. `/csbot status` 查看被瞄准bot的状态；`/csbot clear` 清理本人bot。首版每人最多16个。
-8. F6第三入口退出，也可 `/csbot exit`。回收本人bot、关联投射物及测试掉落物，恢复进入前背包、位置、模式、生命及饥饿状态。正式阵营名册不被测试换队修改。
+8. F6第三入口退出，也可 `/csbot exit`。退出时回收本人 bot 和关联投射物，并恢复进入前背包、位置、模式、生命及饥饿状态。同房间参赛者可按游戏规则拾取测试掉落物，最后一名玩家退出时统一清理房间掉落物。正式阵营名册不被测试换队修改。
 
 `/csbot enter` 为菜单不可用时的诊断入口。未持TaCZ、枪包缺失或Dust2找不到对应弹量时不生成bot，给出提示。查弹量优先当前阵营商店，其次另一阵营，支持现有皮肤枪别名。
 
+## 第一阶段动作
+
+进入测试房间后，对准本人生成的 bot，使用 `/csbot act <动作>`。每只 bot 有独立的服务端玩家对象、原游戏背包和商店记录。移动、碰撞、受伤、渲染由场内 bot 实体承担。切枪和交易沿用同一份物品数据。用 `/csbot status` 查看状态，`/csbot actions` 查看动作入口。
+
+| 动作组 | `/csbot act` 后的参数 |
+|---|---|
+| 观察与朝向 | `face 偏航角 俯仰角`、`look 目标`、`track 目标`、`untrack`。目标可填 `me` 或 `near` 列出的实体 ID。 |
+| 移动与姿态 | `walk 横向 前后 tick数`，两个方向取 -1、0、1，横向正数向左，前后正数向前。支持斜移、`stop`、`crouch`、`stand`、`jump`、`goto S`。测试点有 W、S、E、L1、L2、P1、P2、G。 |
+| 切换与枪械 | `slot 0～8` 或 `slot primary/secondary/knife/grenade/c4`。用 `aim`、`unaim`、`fire once/on/off`、`reload`、`bolt` 操作 TaCZ 常规枪械。先用 `track` 可指定射击目标。 |
+| 近战 | `slot knife`，然后 `knife left/right 目标`。攻击使用本阵营刀具的原生距离、动作延迟和冷却。 |
+| 投掷物 | `slot grenade` 或指定槽，`prime X Y Z` 对准房间内测试点，`throw weak/medium/strong` 掷出，出手前可用 `cancel` 或切槽中断。 |
+| 装备与库存 | `bag` 查背包，`equip 背包槽号` 穿戴护甲，`near` 查周围物品 ID，`drop` 丢手中物品，`pickup ID` 拾取，`replace ID` 主动替换同类比赛掉落物。 |
+| 指定购买与退款 | `budget 5000` 设置该 bot 的测试余额，`stock RIFLE` 查本阵营的商品编号和价格，`buy RIFLE 1` 购买，`refund RIFLE 1` 退款。分类沿用商店的 EQUIPMENT、PISTOL、MID_RANK、RIFLE、THROWABLE、MYSTERY，编号从 0 开始。 |
+| C4 携带与转移 | T 用 `c4 take` 领取本房间唯一的包。可切枪带包移动，`slot c4` 后 `drop` 可交给同房间的 T 真人或 bot。阵亡时会掉包。 |
+| C4 安装与拆除 | T 在 S 点附近落地后 `slot c4`、`c4 plant`。CT 靠近安装物后 `c4 defuse`。`c4 cancel` 中断交互。安装耗时读取 C4 物品，拆除进度和拆包钳加速由 BlockOffensive 的 C4 实体处理。测试包到期时从房间移除。 |
+
+例如，依次执行 `/csbot act budget 5000`、`/csbot act stock PISTOL`、`/csbot act buy PISTOL 1`、`/csbot act bag`，可以检查指定购买的余额和实际入包物品。
+
 ## 首版规则
 
-- 独立测试状态，不启动正式回合、计时、经济或C4；测试期间阻止正式比赛开赛。
+- 独立测试房间使用自己的 C4 和交易记录。测试期间阻止正式比赛开赛。
 - 真人能被敌方命中，有原受击反馈，但不扣生命、不死亡；bot正常受伤死亡。同队不伤害，测试之外的玩家不作为bot目标。
 - 沿用正式人物视觉和碰撞尺寸，复用六部位代理判定及Dust2生命/部位/护甲配置。当前生命20，头4、躯干1、四肢0.7；复杂动画仍是代理判定。
 - bot使用本阵营**初始**护甲，不自动购买头盔/胸甲。换队重发真人本队初始护甲，保留当前枪和弹药。
@@ -42,4 +60,6 @@ python3 skin-mod/verify.py --libraries "/Users/qbqb/Library/Application Support/
 
 产物 `bot-mod/build/libs/mine-strike-bots-0.1.0.jar`。验证包括Java17编译、路径图分支/无路、快照NBT往返、真实Mixin客户端/服务端转换与现有扩展叠加。自动检查包括测试阵营名册、商店页面、输入和正式客户端/服务端接口的联合转换。自动检查不能证明游戏内模型、枪械脚本、命中反馈和导航手感，须完整重启实测。
 
-未加入自主购买、C4、战术进攻、难度、多地图或全图导航；没有更新发布包，没有自动提交Git。
+个人购买策略与团队经济调度分别在第二、三阶段实现。
+
+在本机 PCL 实例目录执行 `python3 bot-mod/tests/live/run.py` 可复跑房间验收。脚本使用独立的 Dust2 临时副本和离线测试身份，依次执行原指令并检查背包、耗弹、扣款、目标实体和安装物的真实状态。

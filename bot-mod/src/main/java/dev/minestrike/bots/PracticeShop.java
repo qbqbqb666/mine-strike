@@ -15,14 +15,17 @@ public final class PracticeShop extends FPSMShop<ItemType> {
     }
 
     static PracticeShop forTeam(CSGameMap map, String side) {
+        return forTeam(map,side,true);
+    }
+
+    static PracticeShop forTeam(CSGameMap map,String side,boolean free) {
         var original = map.getShop(side).orElseThrow();
         Map<ItemType,ArrayList<ShopSlot>> catalog = new EnumMap<>(ItemType.class);
         for (var type : ItemType.values()) {
             var column = new ArrayList<ShopSlot>();
             for (var template : original.getDefaultShopSlotListByType(type.name())) {
                 var slot = template.copy();
-                slot.setDefaultCost(0);
-                slot.setCost(0);
+                if(free) { slot.setDefaultCost(0); slot.setCost(0); }
                 column.add(slot);
             }
             catalog.put(type, column);

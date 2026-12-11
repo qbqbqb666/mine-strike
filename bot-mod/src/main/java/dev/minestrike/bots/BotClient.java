@@ -100,7 +100,9 @@ public final class BotClient {
     private static final class BotModel extends PlayerModel<TestBot> {
         BotModel(net.minecraft.client.model.geom.ModelPart root) { super(root,false); }
         @Override public void m_6973_(TestBot bot,float walk,float speed,float age,float yaw,float pitch) {
-            f_102816_=HumanoidModel.ArmPose.CROSSBOW_HOLD;
+            f_102817_=bot.m_6047_();
+            f_102816_=bot.m_21205_().m_41720_() instanceof com.tacz.guns.api.item.IGun ? HumanoidModel.ArmPose.CROSSBOW_HOLD
+                : bot.m_21205_().m_41619_()?HumanoidModel.ArmPose.EMPTY:HumanoidModel.ArmPose.ITEM;
             f_102815_=HumanoidModel.ArmPose.EMPTY;
             super.m_6973_(bot,walk,speed,age,yaw,pitch);
         }

@@ -18,6 +18,9 @@
     "PracticeGameMixin$ReplaceGun",
     "PracticeGameMixin$Drop",
     "PracticeGameMixin$Pickup",
+    "PracticeGameMixin$ObjectiveTouch",
+    "PracticeGameMixin$PickupMap",
+    "PracticeGameMixin$PickupTeam",
     "PracticeGameMixin$ItemEpoch",
     "PracticeGameMixin$ShopSync"
   ],

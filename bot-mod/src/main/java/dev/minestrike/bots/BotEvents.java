@@ -23,6 +23,16 @@ public final class BotEvents {
         var root=Commands.m_82127_("csbot");
         for(String action:List.of("enter","exit","add","move","shoot","clear","status"))
             root.then(Commands.m_82127_(action).executes(c->run(c.getSource().m_81375_(),action)));
+        root.then(Commands.m_82127_("actions").executes(c->{
+            TestSessions.message(c.getSource().m_81375_(),"对准本人 bot：/csbot act <动作>。face/track/look/untrack，walk/goto/stop/crouch/stand/jump，slot/aim/unaim/fire/reload/bolt，knife，prime/throw/cancel，bag/near/equip/drop/pickup/replace，stock/budget/buy/refund，c4 take/plant/defuse/cancel。");return 1;
+        }));
+        root.then(Commands.m_82127_("act").then(Commands.m_82129_("action",com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c->{
+            ServerPlayer p=c.getSource().m_81375_();
+            TestBot b=TestSessions.active(p)?target(p):null;
+            if(b==null){TestSessions.message(p,"请在测试房间对准本人 bot");return 0;}
+            try{TestSessions.message(p,b.actions.execute(p,com.mojang.brigadier.arguments.StringArgumentType.getString(c,"action")));return 1;}
+            catch(IllegalArgumentException|IllegalStateException ex){b.actions.last="失败："+ex.getMessage();TestSessions.message(p,b.actions.last);return 0;}
+        })));
         e.getDispatcher().register(root);
     }
     private static int run(ServerPlayer p,String action) {
@@ -36,17 +46,17 @@ public final class BotEvents {
                 var gun=BotEquipment.copy(p);TestBot bot=BotMod.BOT.get().m_20615_(p.m_9236_());
                 if(bot==null)throw new IllegalStateException("bot实体创建失败");
                 bot.setup(p,gun);
-                if(!p.m_9236_().m_7967_(bot))throw new IllegalStateException("bot生成被事件取消");
+                if(!p.m_9236_().m_7967_(bot)){bot.player.attached=false;throw new IllegalStateException("bot生成被事件取消");}
                 TestSessions.message(p,"已生成 "+bot.team().toUpperCase()+" bot；移动/射击关闭。对准它使用 /csbot move 或 shoot。");
             } else if(action.equals("clear")) {
                 TestSessions.removeOwned(p);TestSessions.message(p,"已清理你生成的测试bot。");
             } else {
                 TestBot bot=target(p);
                 if(bot==null)throw new IllegalArgumentException("请对准20格内、无遮挡的本人测试bot。");
-                if(action.equals("move"))bot.toggleMove();
+                if(action.equals("move")){bot.actions.stopMoveIfManual();bot.toggleMove();}
                 if(action.equals("shoot"))bot.toggleShoot();
                 TestSessions.message(p,"bot "+bot.team().toUpperCase()+" 移动="+bot.moving+" 射击="+bot.shooting
-                    +" | "+bot.navigation+" | "+bot.fire);
+                    +" | "+bot.navigation+" | "+bot.fire+" | "+bot.actions.status());
             }
             return 1;
         } catch(RuntimeException ex) { TestSessions.message(p,ex.getMessage()==null?"指令执行失败":ex.getMessage());return 0; }
@@ -84,7 +94,7 @@ public final class BotEvents {
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void hurt(LivingHurtEvent e) {
         Entity attacker=e.getSource().m_7639_();String a=attacker instanceof LivingEntity l?TestSessions.team(l):"";
         String b=TestSessions.team(e.getEntity());
-        if(attacker instanceof TestBot&&b.isEmpty())e.setCanceled(true);
+        if((attacker instanceof TestBot||attacker instanceof BotPlayer)&&b.isEmpty())e.setCanceled(true);
         else if(!a.isEmpty()&&a.equals(b))e.setCanceled(true);
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void death(LivingDeathEvent e) {

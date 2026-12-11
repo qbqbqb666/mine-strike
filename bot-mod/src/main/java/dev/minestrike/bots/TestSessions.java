@@ -22,7 +22,7 @@ public final class TestSessions {
         public PracticeShop shop() { return shops.computeIfAbsent(team, side -> PracticeShop.forTeam(map, side)); }
     }
     private static final Map<UUID,State> PLAYERS=new HashMap<>();
-    public static State get(ServerPlayer p) { return PLAYERS.get(p.m_20148_()); }
+    public static State get(ServerPlayer p) { return p instanceof BotPlayer bot ? (bot.attached?bot.room:null) : PLAYERS.get(p.m_20148_()); }
     public static boolean active(ServerPlayer p) { return get(p)!=null; }
     public static boolean busy(CSGameMap map) { return PLAYERS.values().stream().anyMatch(s->s.map()==map); }
     public static boolean busyWorld(ServerLevel level) { return PLAYERS.values().stream().anyMatch(s->s.map().getServerLevel()==level); }
@@ -42,15 +42,43 @@ public final class TestSessions {
         if (player instanceof ServerPlayer p && active(p)) return Optional.of(get(p).map());
         return core.getMapByPlayer(player);
     }
+    private static final ThreadLocal<ServerPlayer> objectivePickup=new ThreadLocal<>();
+    public static State pickupRoom(net.minecraft.world.entity.player.Player player) {
+        return objectivePickup.get()==player && player instanceof ServerPlayer server ? get(server) : null;
+    }
+    public static void touch(Entity entity,net.minecraft.world.entity.player.Player player) {
+        if(!(entity instanceof net.minecraft.world.entity.item.ItemEntity drop) || !(player instanceof ServerPlayer server)
+            || !active(server) || !canPickup(entity,player) || !(PracticeBomb.isBomb(drop.m_32055_())
+                || drop.m_32055_().m_150930_(com.phasetranscrystal.blockoffensive.item.BOItemRegister.BOMB_DISPOSAL_KIT.get()))) {
+            entity.m_6123_(player);return;
+        }
+        ServerPlayer previous=objectivePickup.get();
+        objectivePickup.set(server);
+        try {entity.m_6123_(player);}
+        finally {if(previous==null)objectivePickup.remove();else objectivePickup.set(previous);}
+    }
     public static boolean canPickup(Entity entity, net.minecraft.world.entity.player.Player player) {
         if (!(player instanceof ServerPlayer server)) return true;
-        String owner = entity.getPersistentData().m_128461_("MineStrikeTestOwner");
-        return owner.isEmpty() ? !active(server) : active(server) && owner.equals(server.m_20148_().toString());
+        State state = get(server);
+        String epoch = entity.getPersistentData().m_128461_("MineStrikeTestSession");
+        if(state!=null && !"t".equals(state.team())) {
+            ItemStack stack=entity instanceof net.minecraft.world.entity.item.ItemEntity drop ? drop.m_32055_()
+                : entity instanceof com.phasetranscrystal.fpsmatch.common.entity.drop.MatchDropEntity drop ? drop.getItem() : ItemStack.f_41583_;
+            if(PracticeBomb.isBomb(stack))return false;
+        }
+        return sameItemRoom(epoch, state == null ? "" : state.epoch());
+    }
+    static boolean sameItemRoom(String itemEpoch, String playerEpoch) {
+        return itemEpoch.equals(playerEpoch);
+    }
+    private static String roomEpoch(CSGameMap map) {
+        return PLAYERS.values().stream().filter(s -> s.map() == map).map(State::epoch)
+            .findFirst().orElseGet(RoundItems::beginTemporaryRound);
     }
     public static void markOwned(Entity entity, ServerPlayer player) {
         State state = get(player);
         if (state == null) return;
-        entity.getPersistentData().m_128359_("MineStrikeTestOwner",player.m_20148_().toString());
+        entity.getPersistentData().m_128359_("MineStrikeTestOwner",(player instanceof BotPlayer b?b.body.owner:player.m_20148_()).toString());
         entity.getPersistentData().m_128359_("MineStrikeTestSession",state.epoch());
     }
     public static boolean expiredEntity(Entity entity) {
@@ -87,9 +115,11 @@ public final class TestSessions {
             Path temp=Files.createTempFile(file.getParent(),"snapshot-",".tmp");
             try { NbtIo.m_128944_(data,temp.toFile());Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE); }
             finally { Files.deleteIfExists(temp); }
-            PLAYERS.put(p.m_20148_(),new State(m,combat,file,side,RoundItems.beginTemporaryRound(),new HashMap<>()));
+            PLAYERS.put(p.m_20148_(),new State(m,combat,file,side,roomEpoch(m),new HashMap<>()));
             p.m_143403_(GameType.SURVIVAL);
             // Keep the held gun available for /csbot add; test-only changes are restored from disk.
+            for(int i=0;i<p.m_150109_().m_6643_();i++)
+                if(PracticeBomb.isBomb(p.m_150109_().m_8020_(i)))p.m_150109_().m_6836_(i,ItemStack.f_41583_);
             armor(p,m,side);
             ItemStack held = p.m_21205_().m_41777_();
             FPSMUtil.sortPlayerInventory(p);
@@ -109,6 +139,7 @@ public final class TestSessions {
     public static void switchTeam(ServerPlayer p,String side) {
         State s=get(p);if(s==null||!(side.equals("t")||side.equals("ct")))return;
         if (side.equals(s.team())) { sync(p); return; }
+        if("t".equals(s.team())) PracticeBomb.dropCarried(p);
         PLAYERS.put(p.m_20148_(),new State(s.map(),s.settings(),s.snapshot(),side,s.epoch(),s.shops()));
         armor(p,s.map(),side);sync(p);message(p,"已切换为 "+side.toUpperCase()+"；已有bot阵营不变。");
     }
@@ -121,9 +152,11 @@ public final class TestSessions {
     }
     public static void exit(ServerPlayer p) {
         sentRosters.remove(p.m_20148_());
+        PracticeBomb.dropCarried(p);
         State s=PLAYERS.remove(p.m_20148_());
-        if (s != null) RoundItems.endTemporaryRound(s.epoch());
-        removeOwned(p);
+        boolean lastInRoom = s != null && !busy(s.map());
+        if (lastInRoom) { PracticeBomb.close(s.epoch()); RoundItems.endTemporaryRound(s.epoch()); }
+        removeOwned(p, lastInRoom ? s.epoch() : null);
         try { BotNetwork.state(p,false,""); }
         catch(RuntimeException e) { BotMod.LOG.debug("Test client already disconnected; continue recovery",e); }
         if(s==null&&!Files.exists(snapshot(p)))return;
@@ -167,12 +200,15 @@ public final class TestSessions {
         BotNetwork.state(p,true,s.team());
         shop.syncShopData(p);
     }
-    public static void removeOwned(ServerPlayer p) {
+    public static void removeOwned(ServerPlayer p) { removeOwned(p, null); }
+    private static void removeOwned(ServerPlayer p, String closingEpoch) {
         for(ServerLevel l:p.m_9236_().m_7654_().m_129785_()) {
             List<Entity> remove=new ArrayList<>();
             for(Entity e:l.m_8583_())if((e instanceof TestBot bot&&p.m_20148_().equals(bot.owner))
                     ||(e instanceof net.minecraft.world.entity.projectile.Projectile projectile&&projectile.m_19749_() instanceof TestBot b&&p.m_20148_().equals(b.owner))
-                    ||e.getPersistentData().m_128461_("MineStrikeTestOwner").equals(p.m_20148_().toString()))remove.add(e);
+                    ||(e instanceof net.minecraft.world.entity.projectile.Projectile
+                        && e.getPersistentData().m_128461_("MineStrikeTestOwner").equals(p.m_20148_().toString()))
+                    ||(closingEpoch != null && closingEpoch.equals(e.getPersistentData().m_128461_("MineStrikeTestSession"))))remove.add(e);
             remove.forEach(Entity::m_146870_);
         }
     }

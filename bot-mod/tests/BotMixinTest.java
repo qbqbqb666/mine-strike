@@ -97,6 +97,7 @@ public class BotMixinTest {
             "com.tacz.guns.util.TacHitResult","com.atsuishio.superbwarfare.entity.projectile.ProjectileEntity"));
         targets.addAll(List.of("dev.minestrike.skins.MineStrikeSkins","dev.minestrike.skins.RoundItems","com.phasetranscrystal.blockoffensive.map.CSGameMap",
             "com.phasetranscrystal.fpsmatch.common.packet.shop.ShopActionC2SPacket","com.phasetranscrystal.fpsmatch.core.shop.slot.ShopSlot","com.phasetranscrystal.fpsmatch.core.shop.FPSMShop",
+            "net.minecraft.world.entity.player.Player","com.phasetranscrystal.fpsmatch.core.FPSMCore","com.phasetranscrystal.fpsmatch.core.map.MapTeams",
             "com.phasetranscrystal.fpsmatch.util.FPSMUtil","com.phasetranscrystal.fpsmatch.common.entity.drop.MatchDropEntity"));
         if(args.length==0)targets.addAll(List.of("com.phasetranscrystal.fpsmatch.common.client.FPSMClient","dev.minestrike.skins.TeamRadarClient",
             "com.phasetranscrystal.fpsmatch.common.packet.FPSMatchGameTypeS2CPacket",
