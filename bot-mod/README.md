@@ -33,6 +33,26 @@ MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、
 
 例如，依次执行 `/csbot act budget 5000`、`/csbot act stock PISTOL`、`/csbot act buy PISTOL 1`、`/csbot act bag`，可以检查指定购买的余额和实际入包物品。
 
+## 第二阶段个人 AI
+
+在 Dust2 人机测试房间生成 bot，对准本人 bot 执行以下指令。每只新 bot 默认手动控制。开启个人 AI 后，持包 T 会去 S 安装；其余成员默认持枪警戒。单只 CT 看见已安装的装置时可尝试拆除。测试房间的个人任务可以由房主注入。
+
+```text
+/csbot act ai on
+/csbot act ai order 1 move E rush
+/csbot act ai order 2 move S quiet
+/csbot act ai status
+/csbot act ai reports
+/csbot act ai off
+```
+
+- `ai order <版本> <任务> <测试点> [normal/rush/quiet] [有效tick]` 下达或更换任务。每只 bot 的版本递增，`ai cancel <新版本>` 撤单。点名沿用 W、S、E、L1、L2、P1、P2、G，实际安装位置为 S。`move/guard/escort` 为移动、守位、护送；`recover/handoff/plant/defuse` 为取包、交接、安装、拆除。交接要求有已就位的接收者。
+- `entry/cross/clear/deny/feint` 表示进点、穿越、清点、封路、佯动。AI 按目的选闪光、烟雾、高爆、阵营燃烧道具或诱饵。测试时可以先用第一阶段的购买指令备货。进点或交接用 `ai ready <任务版本>` 通知队友已就位；高爆需要近期情报。出手前会复查测试点、视线、队友挡线与影响区。
+- `ai intel E [情报年龄tick]` 注入队友目击。`ai objective held S` 表示队友已取得 C4，支持 dropped、held、planted、defused。`ai utility smokegrenade@E` 表示该点已有同类效果。服务端个人收件口按测试房间、阵营、接收席位、消息 ID、时限和版本筛选输入。
+- 测试余额由房主用 `/csbot act budget 5000` 设置，再开启 AI，用 `/csbot act ai budget auto 1000 200` 开放 200 tick 的个人购买窗口并保留 1000。auto、limited、save 分别表示按缺件购买、有限购买和存钱。交易沿用本阵营原商店。AI 仅读取自己的实际余额。
+- `ai status` 显示当前行为和任务版本。`ai reports [上次序号]` 查看最近 64 条内的新上报，含观察时刻、事件序号、任务版本和结果。服务端也会发布个人上报事件，供后续队伍调度订阅。
+- 主动执行手动动作、`/csbot move` 或 `/csbot shoot` 会交还控制权；查背包、商店、附近实体和状态可在 AI 运行时使用。死亡、退出和清房终止个人任务。再次启用用 `ai on`。
+
 ## 首版规则
 
 - 独立测试房间使用自己的 C4 和交易记录。测试期间阻止正式比赛开赛。
@@ -60,6 +80,6 @@ python3 skin-mod/verify.py --libraries "/Users/qbqb/Library/Application Support/
 
 产物 `bot-mod/build/libs/mine-strike-bots-0.1.0.jar`。验证包括Java17编译、路径图分支/无路、快照NBT往返、真实Mixin客户端/服务端转换与现有扩展叠加。自动检查包括测试阵营名册、商店页面、输入和正式客户端/服务端接口的联合转换。自动检查不能证明游戏内模型、枪械脚本、命中反馈和导航手感，须完整重启实测。
 
-个人购买策略与团队经济调度分别在第二、三阶段实现。
+本阶段在测试房间执行个人购买决策；团队经济方针由下一阶段调度器提供。
 
 在本机 PCL 实例目录执行 `python3 bot-mod/tests/live/run.py` 可复跑房间验收。脚本使用独立的 Dust2 临时副本和离线测试身份，依次执行原指令并检查背包、耗弹、扣款、目标实体和安装物的真实状态。

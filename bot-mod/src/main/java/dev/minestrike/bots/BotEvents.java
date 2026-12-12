@@ -24,13 +24,21 @@ public final class BotEvents {
         for(String action:List.of("enter","exit","add","move","shoot","clear","status"))
             root.then(Commands.m_82127_(action).executes(c->run(c.getSource().m_81375_(),action)));
         root.then(Commands.m_82127_("actions").executes(c->{
-            TestSessions.message(c.getSource().m_81375_(),"对准本人 bot：/csbot act <动作>。face/track/look/untrack，walk/goto/stop/crouch/stand/jump，slot/aim/unaim/fire/reload/bolt，knife，prime/throw/cancel，bag/near/equip/drop/pickup/replace，stock/budget/buy/refund，c4 take/plant/defuse/cancel。");return 1;
+            TestSessions.message(c.getSource().m_81375_(),"对准本人 bot：/csbot act <动作>。face/track/look/untrack，walk/goto/stop/crouch/stand/jump，slot/aim/unaim/fire/reload/bolt，knife，prime/throw/cancel，bag/near/equip/drop/pickup/replace，stock/budget/buy/refund，c4 take/plant/defuse/cancel。个人决策用 ai on/off/status/reports。");return 1;
         }));
         root.then(Commands.m_82127_("act").then(Commands.m_82129_("action",com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c->{
             ServerPlayer p=c.getSource().m_81375_();
             TestBot b=TestSessions.active(p)?target(p):null;
             if(b==null){TestSessions.message(p,"请在测试房间对准本人 bot");return 0;}
-            try{TestSessions.message(p,b.actions.execute(p,com.mojang.brigadier.arguments.StringArgumentType.getString(c,"action")));return 1;}
+            try{
+                String input=com.mojang.brigadier.arguments.StringArgumentType.getString(c,"action").strip();
+                if(input.equals("ai")||input.startsWith("ai "))TestSessions.message(p,b.brain.command(input));
+                else {
+                    if(!Set.of("bag","stock","near").contains(input.split(" ")[0]))b.brain.close("manual");
+                    TestSessions.message(p,b.actions.execute(p,input));
+                }
+                return 1;
+            }
             catch(IllegalArgumentException|IllegalStateException ex){b.actions.last="失败："+ex.getMessage();TestSessions.message(p,b.actions.last);return 0;}
         })));
         e.getDispatcher().register(root);
@@ -53,10 +61,11 @@ public final class BotEvents {
             } else {
                 TestBot bot=target(p);
                 if(bot==null)throw new IllegalArgumentException("请对准20格内、无遮挡的本人测试bot。");
+                if(action.equals("move")||action.equals("shoot"))bot.brain.close("manual");
                 if(action.equals("move")){bot.actions.stopMoveIfManual();bot.toggleMove();}
                 if(action.equals("shoot"))bot.toggleShoot();
                 TestSessions.message(p,"bot "+bot.team().toUpperCase()+" 移动="+bot.moving+" 射击="+bot.shooting
-                    +" | "+bot.navigation+" | "+bot.fire+" | "+bot.actions.status());
+                    +" | "+bot.navigation+" | "+bot.fire+" | "+bot.actions.status()+" | AI "+bot.decisionStatus());
             }
             return 1;
         } catch(RuntimeException ex) { TestSessions.message(p,ex.getMessage()==null?"指令执行失败":ex.getMessage());return 0; }

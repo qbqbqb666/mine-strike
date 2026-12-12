@@ -29,6 +29,9 @@ final class BotActions {
     boolean aim,single;
     LivingEntity tracked;
     private Vec3 step,destination,plantOrigin,throwPoint;
+    enum RouteState { MOVING, ARRIVED, BLOCKED, UNREACHABLE, CANCELLED }
+    record RouteReceipt(long request,RouteState state){}
+    RouteReceipt routeReceipt=new RouteReceipt(0,RouteState.CANCELLED);
     private ItemStack prepared=ItemStack.f_41583_;
     private int braking,steps,arriveBy,plantTicks,knifeDelay;
     private MeleeAction knifeAction;
@@ -77,10 +80,7 @@ final class BotActions {
             }
             case "goto" -> {
                 args(v,2);var node=RouteGraph.POINTS.stream().filter(n->n.name().equalsIgnoreCase(v[1])).findFirst().orElseThrow(()->new IllegalArgumentException("未知测试点"));
-                stopMove();
-                var path=bot.m_21573_().m_26524_(node.x(),node.y(),node.z(),0);
-                require(path!=null&&path.m_77403_()&&bot.within(path)&&bot.m_21573_().m_26536_(path,1),"测试点不可达");
-                destination=new Vec3(node.x(),node.y(),node.z());arriveBy=bot.f_19797_+200;yield "前往 "+node.name();
+                navigate(new Vec3(node.x(),node.y(),node.z()));yield "前往 "+node.name();
             }
             case "stop" -> {args(v,1);stopMove();yield "停步";}
             case "crouch","stand" -> {args(v,1);bot.crouch(v[0].equals("crouch"));yield "姿态已更新";}
@@ -101,10 +101,7 @@ final class BotActions {
             }
             case "knife" -> {args(v,3);var action=MeleeAction.valueOf(v[1].toUpperCase(Locale.ROOT));yield knife(action,target(host,v[2]));}
             case "prime" -> {
-                args(v,4);require(p.m_21205_().m_41720_() instanceof CounterStrikeGrenadeItem && !p.m_36335_().m_41519_(p.m_21205_().m_41720_()),"需要可用投掷物");
-                Vec3 point=new Vec3(number(v[1]),number(v[2]),number(v[3]));
-                require(RouteGraph.inside(point.f_82479_,point.f_82480_,point.f_82481_),"目标超出测试区域");
-                tracked=null;throwPoint=point;face(point);prepared=p.m_21205_();yield "投掷就绪";
+                args(v,4);prime(new Vec3(number(v[1]),number(v[2]),number(v[3])));yield "投掷就绪";
             }
             case "throw" -> {args(v,2);toss(v[1]);yield "已掷出";}
             case "drop" -> {args(v,1);drop();yield "物品已掉落";}
@@ -150,11 +147,31 @@ final class BotActions {
     private void rotate(float yaw,float pitch) {
         bot.m_146922_(yaw);bot.m_146926_(pitch);bot.f_20885_=yaw;bot.f_20883_=yaw;p.syncPose();
     }
-    private void face(Vec3 point) {
+    void face(Vec3 point) {
         Vec3 d=point.m_82546_(bot.m_146892_());
         rotate((float)Math.toDegrees(Math.atan2(d.f_82481_,d.f_82479_))-90,(float)-Math.toDegrees(Math.atan2(d.f_82480_,Math.hypot(d.f_82479_,d.f_82481_))));
     }
+    void prime(Vec3 point) {
+        require(p.m_21205_().m_41720_() instanceof CounterStrikeGrenadeItem && !p.m_36335_().m_41519_(p.m_21205_().m_41720_()),"需要可用投掷物");
+        require(RouteGraph.inside(point.f_82479_,point.f_82480_,point.f_82481_),"目标超出测试区域");
+        tracked=null;throwPoint=point;face(point);prepared=p.m_21205_();
+    }
+    boolean preparing(){return !prepared.m_41619_();}
+    int planting(){return plantTicks;}
+    boolean defusing(){return defusing;}
+    boolean knifePending(){return knifeAction!=null;}
+    long navigate(Vec3 point){
+        stopMove();
+        long request=routeReceipt.request()+1;
+        routeReceipt=new RouteReceipt(request,RouteState.UNREACHABLE);
+        require(RouteGraph.inside(point.f_82479_,point.f_82480_,point.f_82481_),"超出测试区域");
+        var path=bot.m_21573_().m_26524_(point.f_82479_,point.f_82480_,point.f_82481_,0);
+        require(path!=null&&path.m_77403_()&&bot.within(path)&&bot.m_21573_().m_26536_(path,1),"测试点不可达");
+        destination=point;arriveBy=bot.f_19797_+200;
+        routeReceipt=new RouteReceipt(request,RouteState.MOVING);return request;
+    }
     void stopMove(){
+        if(destination!=null)routeReceipt=new RouteReceipt(routeReceipt.request(),RouteState.CANCELLED);
         if(bot.moving)bot.toggleMove();
         if(step!=null || destination!=null || bot.moving)braking=MatchMovement.RESPONSE_TICKS;
         step=null;destination=null;steps=0;bot.m_21573_().m_26573_();bot.navigation="静止";
@@ -194,12 +211,12 @@ final class BotActions {
         }
         throw new IllegalArgumentException("快捷栏没有 "+name);
     }
-    private void select(int slot){
+    void select(int slot){
         require(!p.m_150109_().m_8020_(slot).m_41619_(),"空槽");
         if(slot==p.m_150109_().f_35977_)return;
         cancelUse();IGunOperator.fromLivingEntity(bot).cancelReload();p.m_150109_().f_35977_=slot;
     }
-    private void equip(int index){
+    void equip(int index){
         var inv=p.m_150109_();var stack=inv.m_8020_(index);
         require(stack.m_41720_() instanceof ArmorItem,"所选物品不是护甲");
         int hand=inv.f_35977_;ItemStack original=p.m_21205_();
@@ -212,7 +229,7 @@ final class BotActions {
             if(hand!=index){ItemStack rest=p.m_21205_();inv.m_6836_(hand,original);inv.m_6836_(index,rest);}
         }
     }
-    private void drop(){
+    void drop(){
         var held=p.m_21205_();
         require(!held.m_41619_()&&!(held.m_41720_() instanceof IMeleeWeapon),"该物品不可丢弃");
         cancelUse();
@@ -221,7 +238,7 @@ final class BotActions {
         boolean tossed=p.m_182294_(false);
         require(tossed||p.m_21205_()!=held||held.m_41613_()<count,"掉落被拒绝");
     }
-    private void pickup(int id,boolean replace){
+    void pickup(int id,boolean replace){
         Entity e=p.m_9236_().m_6815_(id);
         require(e!=null&&e.m_6084_()&&bot.m_20280_(e)<=9&&bot.m_142582_(e)&&TestSessions.canPickup(e,p),"掉落物不可拾取");
         if(e instanceof MatchDropEntity d) {
@@ -239,7 +256,7 @@ final class BotActions {
             require(d.m_213877_()||d.m_32055_().m_41613_()<before,"暂时无法拾取");
         } else throw new IllegalArgumentException("目标不是掉落物");
     }
-    private String knife(MeleeAction action,LivingEntity target) {
+    String knife(MeleeAction action,LivingEntity target) {
         var held=p.m_21205_();require(held.m_41720_() instanceof IMeleeWeapon,"需要手持刀");
         require(!bot.team().equals(TestSessions.team(target)),"不能攻击队友");
         var weapon=(IMeleeWeapon)held.m_41720_();tracked=null;face(target.m_146892_());
@@ -262,7 +279,7 @@ final class BotActions {
         knifeAction=null;knifeTarget=null;knifeStack=null;
         return last=hits.isEmpty()?"挥空":"已完成近战攻击";
     }
-    private void toss(String strength) {
+    void toss(String strength) {
         require(!prepared.m_41619_()&&p.m_21205_()==prepared,"请先用 prime 准备投掷");
         face(throwPoint);
         var cfg=ModConfig.INSTANCE;
@@ -289,7 +306,7 @@ final class BotActions {
         prepared.m_41774_(1);prepared=ItemStack.f_41583_;
         for(int i=0;i<9;i++)if(!p.m_150109_().m_8020_(i).m_41619_()){select(i);break;}
     }
-    private String bomb(String action){
+    String bomb(String action){
         var r=PracticeBomb.room(p);
         switch(action) {
             case "take" -> {r.issue(p);return "已领取房间 C4";}
@@ -313,8 +330,8 @@ final class BotActions {
         if(knifeAction!=null && --knifeDelay<=0)finishKnife();
         if(step!=null&&--steps<=0){stopMove();last="移动完成";}
         if(destination!=null){
-            if(bot.m_20182_().m_82557_(destination)<.64){stopMove();last="已到测试点";}
-            else if(bot.m_21573_().m_26571_()||bot.f_19797_>=arriveBy){stopMove();last="路径受阻";}
+            if(bot.m_20182_().m_82557_(destination)<.64){stopMove();routeReceipt=new RouteReceipt(routeReceipt.request(),RouteState.ARRIVED);last="已到测试点";}
+            else if(bot.m_21573_().m_26571_()||bot.f_19797_>=arriveBy){stopMove();routeReceipt=new RouteReceipt(routeReceipt.request(),RouteState.BLOCKED);last="路径受阻";}
         }
         if(tracked!=null){
             if(visible(tracked))face(tracked.m_146892_());

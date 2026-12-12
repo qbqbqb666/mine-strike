@@ -19,6 +19,8 @@ public final class TestBot extends PathfinderMob {
     public UUID owner;
     BotPlayer player;
     BotActions actions;
+    PersonalAI brain;
+    public String decisionStatus(){return brain==null?"off":brain.status();}
     @Override public Iterable<ItemStack> m_6167_(){return player==null?super.m_6167_():player.m_6167_();}
     @Override public Iterable<ItemStack> m_6168_(){return player==null?super.m_6168_():player.m_6168_();}
     @Override public ItemStack m_6844_(EquipmentSlot slot) {
@@ -50,6 +52,7 @@ public final class TestBot extends PathfinderMob {
     @Override protected float m_6431_(Pose pose,EntityDimensions dimensions) {
         return player!=null?player.m_20236_(pose):Math.min(pose==Pose.CROUCHING?1.27f:1.62f,dimensions.f_20378_-.02f);
     }
+    boolean canStand(){return m_20175_(Pose.STANDING);}
     void crouch(boolean value) {
         Pose pose=value?Pose.CROUCHING:Pose.STANDING;
         if(!value&&!m_20175_(pose))throw new IllegalStateException("头顶受阻，无法起身");
@@ -63,6 +66,7 @@ public final class TestBot extends PathfinderMob {
         m_20084_(BotPlayer.freeSeat(p));
         player=new BotPlayer(this,p);
         actions=new BotActions(this,player);
+        brain=new PersonalAI(this,player,actions);
         TestSessions.armor(this,s.map(),team());
         player.initKit(gun);
         for(EquipmentSlot slot:EquipmentSlot.values())m_21409_(slot,0);
@@ -71,7 +75,12 @@ public final class TestBot extends PathfinderMob {
     }
     @Override public boolean m_20086_(CompoundTag tag) { return false; }
     @Override public boolean m_6785_(double distance) { return false; }
-    @Override protected void m_7625_(net.minecraft.world.damagesource.DamageSource source,boolean recentlyHit) { if(actions!=null)actions.deathDrops(); }
+    @Override protected void m_7625_(net.minecraft.world.damagesource.DamageSource source,boolean recentlyHit) {
+        boolean reportDrop=brain!=null&&brain.enabled&&brain.carry();
+        if(brain!=null)brain.close("death");
+        if(actions!=null)actions.deathDrops();
+        if(reportDrop&&!brain.carry())brain.droppedOnDeath();
+    }
     @Override public void m_8119_() {
         super.m_8119_();if(m_9236_().f_46443_||!m_6084_())return;
         var server=m_9236_().m_7654_();ServerPlayer p=owner==null?null:server.m_6846_().m_11259_(owner);
@@ -80,10 +89,12 @@ public final class TestBot extends PathfinderMob {
         player.syncPose();
         actions.tick();
         armor();
+        if(brain.enabled)brain.tick();
         if(moving)moveTick();else if(!actions.traveling())m_21573_().m_26573_();
         shootTick();
     }
     @Override public void onRemovedFromWorld() {
+        if(brain!=null)brain.close("removed");
         if(actions!=null)actions.removed();
         if(player!=null)player.attached=false;
         super.onRemovedFromWorld();
@@ -162,7 +173,7 @@ public final class TestBot extends PathfinderMob {
 
         LivingEntity targetEntity=actions.tracked;double closest=40*40;
         if(targetEntity!=null && !enemy(targetEntity)) { fire="目标非可见敌方";return; }
-        if(targetEntity==null)for(LivingEntity e:m_9236_().m_6443_(LivingEntity.class,m_20191_().m_82400_(40),this::enemy)) {
+        if(targetEntity==null && !brain.enabled)for(LivingEntity e:m_9236_().m_6443_(LivingEntity.class,m_20191_().m_82400_(40),this::enemy)) {
             double d=m_20280_(e);if(d<closest) { closest=d;targetEntity=e; }
         }
         if(targetEntity==null) { fire="没有可见敌方";operator.aim(false);return; }

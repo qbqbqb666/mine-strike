@@ -71,7 +71,7 @@ public class ActionRoomCheck {
             if(e instanceof MatchDropEntity||e instanceof ItemEntity||e.getClass().getName().contains("PracticeBomb")||e.getClass().getName().contains("csgrenades")) {
                 JsonObject d=new JsonObject();d.addProperty("id",e.m_19879_());d.addProperty("type",e.getClass().getSimpleName());d.addProperty("x",e.m_20185_());d.addProperty("z",e.m_20189_());
                 if(e instanceof MatchDropEntity m)d.add("stack",stack(m.getItem()));else if(e instanceof ItemEntity m)d.add("stack",stack(m.m_32055_()));
-                if(e instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity b){d.addProperty("bomb",b.getState().name());d.addProperty("progress",b.getDemolitionProgress());}
+                if(e instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity b){d.addProperty("bomb",b.getState().name());d.addProperty("progress",b.getDemolitionProgress());d.addProperty("required",b.getTotalDemolitionProgress());}
                 entities.add(d);
             }
         }
@@ -83,7 +83,7 @@ public class ActionRoomCheck {
         if(current!=null){
             var a=actor(current);s.addProperty("id",current.m_19879_());s.addProperty("seat",a.m_20148_().toString());s.addProperty("actor",System.identityHashCode(a));s.addProperty("x",current.m_20185_());s.addProperty("y",current.m_20186_());s.addProperty("z",current.m_20189_());s.addProperty("yaw",current.m_146908_());s.addProperty("height",current.m_20206_());s.addProperty("crouching",current.m_6047_());s.addProperty("hp",current.m_21223_());
             var room=TestSessions.get(a);
-            s.addProperty("shooting",current.shooting);s.addProperty("money",room==null?-1:room.shop().getPlayerShopData(a).getMoney());s.addProperty("fire",current.fire);s.addProperty("held",a.m_150109_().f_35977_);var bag=new JsonObject();
+            s.addProperty("decision",current.decisionStatus());s.addProperty("tick",current.m_9236_().m_46467_());s.addProperty("shooting",current.shooting);s.addProperty("money",room==null?-1:room.shop().getPlayerShopData(a).getMoney());s.addProperty("fire",current.fire);s.addProperty("held",a.m_150109_().f_35977_);var bag=new JsonObject();
             for(int i=0;i<a.m_150109_().m_6643_();i++){var item=a.m_150109_().m_8020_(i);if(!item.m_41619_())bag.add(""+i,stack(item));}s.add("bag",bag);
         }
         return s;
@@ -129,6 +129,32 @@ public class ActionRoomCheck {
                     p.m_150109_().f_35977_=i;p.m_182294_(false);return 1;
                 }
                 return 0;
+            }
+            case "ammo" -> {
+                var inv=actor(current).m_150109_();
+                var stack=inv.m_8020_(Integer.parseInt(v[1]));
+                if(!(stack.m_41720_() instanceof IGun gun))return 0;
+                gun.setCurrentAmmoCount(stack,Integer.parseInt(v[2]));gun.setBulletInBarrel(stack,false);
+                gun.setDummyAmmoAmount(stack,Integer.parseInt(v[3]));return 1;
+            }
+            case "removeguns" -> {
+                var inv=actor(current).m_150109_();
+                for(int i=0;i<36;i++)if(inv.m_8020_(i).m_41720_() instanceof IGun)inv.m_6836_(i,ItemStack.f_41583_);
+                return 1;
+            }
+            case "injure" -> {current.m_21153_(Math.max(1,current.m_21223_()-1));return 1;}
+            case "fuse" -> {
+                for(var entity:p.m_284548_().m_8583_())if(entity instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity c){
+                    c.setFuse(Integer.parseInt(v[1]));return 1;
+                }
+                return 0;
+            }
+            case "wall" -> {
+                var level=p.m_284548_();
+                var block=v[1].equals("on")?net.minecraft.world.level.block.Blocks.f_50069_:net.minecraft.world.level.block.Blocks.f_50016_;
+                int x=Integer.parseInt(v[2]),z=Integer.parseInt(v[3]);
+                for(int y=18;y<=21;y++)level.m_46597_(new net.minecraft.core.BlockPos(x,y,z),block.m_49966_());
+                return 1;
             }
             case "kill" -> {current.m_6074_();return 1;}
             case "state" -> {return 1;}

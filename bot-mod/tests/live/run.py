@@ -1,4 +1,5 @@
 """Run the bot action checks on a temporary APFS clone of the PCL instance."""
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -41,6 +42,7 @@ def check():
         options.write_text(settings)
         mod = "mine-strike-bots-0.1.0.jar"
         shutil.copyfile(bot/"build/libs"/mod, game/"mods"/mod)
+        print("Tested bot JAR SHA-256",hashlib.sha256((game/"mods"/mod).read_bytes()).hexdigest(),flush=True)
         classes = root/"classes"
         (classes/"META-INF").mkdir(parents=True)
         (classes/"META-INF/mods.toml").write_text('modLoader="javafml"\nloaderVersion="[47,)"\nlicense="All Rights Reserved"\n[[mods]]\nmodId="actionroomcheck"\nversion="1"\ndisplayName="Test room action check"\n')
@@ -68,7 +70,10 @@ def check():
         with (bot/"build/live-launch.log").open("w") as log:
             client=subprocess.Popen(["java",*args],cwd=game,stdout=log,stderr=subprocess.STDOUT)
             try:
-                subprocess.run([sys.executable,"-u",str(tests/"check_actions.py"),str(game)],check=True)
+                suites=sys.argv[1:] or ["check_actions","check_decisions","check_interruptions","check_objectives"]
+                for suite in suites:
+                    if suite not in ("check_actions","check_decisions","check_interruptions","check_objectives"):raise ValueError(suite)
+                    subprocess.run([sys.executable,"-u",str(tests/(suite+".py")),str(game)],check=True)
             finally:
                 client.terminate()
                 try:client.wait(timeout=45)
