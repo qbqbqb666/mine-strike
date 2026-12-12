@@ -34,6 +34,20 @@ final class PersonalShop {
         return false;
     }
     private static int cost(Offer o){return o==null?0:o.cost;}
+    record BuyCosts(long full,int limitedMinimum,int limitedCap){}
+    BuyCosts buyCosts(){
+        Predicate<ItemStack> main=DropType.MAIN_WEAPON.itemMatch()::test;
+        Predicate<ItemStack> secondary=DropType.SECONDARY_WEAPON.itemMatch()::test;
+        Predicate<ItemStack> chest=s->s.m_41720_() instanceof ArmorItem a&&a.m_40402_()==EquipmentSlot.CHEST;
+        boolean gunMissing=!owns(main),vestMissing=!owns(chest);
+        Offer gun=gunMissing?cheapest(ItemType.RIFLE,main):null;
+        Offer vest=vestMissing?cheapest(ItemType.EQUIPMENT,chest):null;
+        Offer pistol=gunMissing&&!owns(secondary)?cheapest(ItemType.PISTOL,secondary):null;
+        long full=gunMissing&&gun==null||vestMissing&&vest==null?Long.MAX_VALUE:(long)cost(gun)+cost(vest);
+        int minimum=pistol!=null?pistol.cost():vest!=null?vest.cost():Integer.MAX_VALUE;
+        int cap=(int)Math.min(Integer.MAX_VALUE,(long)cost(pistol)+cost(vest));
+        return new BuyCosts(full,minimum,cap);
+    }
     String tick(long now,String utility){
         if(orders.budget.isEmpty()||now>orders.budgetUntil)return "";
         boolean revised=window!=orders.budgetAt;

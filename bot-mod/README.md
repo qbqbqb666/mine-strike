@@ -29,7 +29,7 @@ MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、
 | 装备与库存 | `bag` 查背包，`equip 背包槽号` 穿戴护甲，`near` 查周围物品 ID，`drop` 丢手中物品，`pickup ID` 拾取，`replace ID` 主动替换同类比赛掉落物。 |
 | 指定购买与退款 | `budget 5000` 设置该 bot 的测试余额，`stock RIFLE` 查本阵营的商品编号和价格，`buy RIFLE 1` 购买，`refund RIFLE 1` 退款。分类沿用商店的 EQUIPMENT、PISTOL、MID_RANK、RIFLE、THROWABLE、MYSTERY，编号从 0 开始。 |
 | C4 携带与转移 | T 用 `c4 take` 领取本房间唯一的包。可切枪带包移动，`slot c4` 后 `drop` 可交给同房间的 T 真人或 bot。阵亡时会掉包。 |
-| C4 安装与拆除 | T 在 S 点附近落地后 `slot c4`、`c4 plant`。CT 靠近安装物后 `c4 defuse`。`c4 cancel` 中断交互。安装耗时读取 C4 物品，拆除进度和拆包钳加速由 BlockOffensive 的 C4 实体处理。测试包到期时从房间移除。 |
+| C4 安装与拆除 | T 在测试点 S 或 W 附近落地后 `slot c4`、`c4 plant`。CT 靠近安装物后 `c4 defuse`。`c4 cancel` 中断交互。安装耗时读取 C4 物品，拆除进度和拆包钳加速由 BlockOffensive 的 C4 实体处理。测试包到期时从房间移除。 |
 
 例如，依次执行 `/csbot act budget 5000`、`/csbot act stock PISTOL`、`/csbot act buy PISTOL 1`、`/csbot act bag`，可以检查指定购买的余额和实际入包物品。
 
@@ -46,12 +46,27 @@ MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、
 /csbot act ai off
 ```
 
-- `ai order <版本> <任务> <测试点> [normal/rush/quiet] [有效tick]` 下达或更换任务。每只 bot 的版本递增，`ai cancel <新版本>` 撤单。点名沿用 W、S、E、L1、L2、P1、P2、G，实际安装位置为 S。`move/guard/escort` 为移动、守位、护送；`recover/handoff/plant/defuse` 为取包、交接、安装、拆除。交接要求有已就位的接收者。
+- `ai order <版本> <任务> <测试点> [normal/rush/quiet] [有效tick]` 下达或更换任务。每只 bot 的版本递增，`ai cancel <新版本>` 撤单。点名沿用 W、S、E、L1、L2、P1、P2、G，默认安装点为 S；队伍可指定 W。`move/guard/escort` 为移动、守位、护送；`recover/handoff/plant/defuse` 为取包、交接、安装、拆除。交接要求有已就位的接收者。
 - `entry/cross/clear/deny/feint` 表示进点、穿越、清点、封路、佯动。AI 按目的选闪光、烟雾、高爆、阵营燃烧道具或诱饵。测试时可以先用第一阶段的购买指令备货。进点或交接用 `ai ready <任务版本>` 通知队友已就位；高爆需要近期情报。出手前会复查测试点、视线、队友挡线与影响区。
 - `ai intel E [情报年龄tick]` 注入队友目击。`ai objective held S` 表示队友已取得 C4，支持 dropped、held、planted、defused。`ai utility smokegrenade@E` 表示该点已有同类效果。服务端个人收件口按测试房间、阵营、接收席位、消息 ID、时限和版本筛选输入。
 - 测试余额由房主用 `/csbot act budget 5000` 设置，再开启 AI，用 `/csbot act ai budget auto 1000 200` 开放 200 tick 的个人购买窗口并保留 1000。auto、limited、save 分别表示按缺件购买、有限购买和存钱。交易沿用本阵营原商店。AI 仅读取自己的实际余额。
 - `ai status` 显示当前行为和任务版本。`ai reports [上次序号]` 查看最近 64 条内的新上报，含观察时刻、事件序号、任务版本和结果。服务端也会发布个人上报事件，供后续队伍调度订阅。
 - 主动执行手动动作、`/csbot move` 或 `/csbot shoot` 会交还控制权；查背包、商店、附近实体和状态可在 AI 运行时使用。死亡、退出和清房终止个人任务。再次启用用 `ai on`。
+
+## 第三阶段队伍调度
+
+在 Dust2 人机测试房间生成 bot 后输入 `/csbot team on`。每名测试者可以将自己已生成及之后生成的 bot 加入同一房间的调度。T、CT 分别接收本队情报，房间当前唯一的 C4 由真实物品和装置决定。首次进攻时，如果场上尚未发包，会给一只已加入的 T 发放测试包。
+
+| 指令 | 用途 |
+|---|---|
+| `/csbot team on` | 加入调度。T 默认比较两个测试点的总步行距离并选定一个。 |
+| `/csbot team on B`、`/csbot team site A` | T 指定或更换进攻目标。A 对应 S，B 对应 W，两处都支持真实装拆。 |
+| `/csbot team intel B` | 用当前阵营身份上报测试点敌情。bot 自己的目击也会传给本队。情报有效期为 60 tick。 |
+| `/csbot team buy` | 为当前阵营再开一次 200 tick 的测试购买窗口。按本队实际余额、已有装备及商店价格确定完整购买、有限购买或存钱。 |
+| `/csbot team status` | 查看本队当前方案、购买方针、bot 编号、角色、任务版本和最近改派原因。 |
+| `/csbot team off` | 撤出自己名下的 bot。对某只 bot 使用手动动作也可以单独接管它，再次 team on 可让它归队。 |
+
+T 有持包者、护送者和掩护者。掉包时只指定一人回收，真人先取得包就改为护送。安装路线确认受阻时尝试另一测试点，安装完成后转为守包。CT 优先分守两个点，有预备队时只派一人响应有效报点；确认安装后安排一人拆包、其余掩护。当前负责人阵亡或任务失败时重新选择；真人开始拆包后由 bot 掩护。房间日志中的 `[bot-team]` 记录每次改派，包含服务端 tick、阵营、bot 编号和任务版本。
 
 ## 首版规则
 

@@ -41,7 +41,11 @@ public final class BotEvents {
             }
             catch(IllegalArgumentException|IllegalStateException ex){b.actions.last="失败："+ex.getMessage();TestSessions.message(p,b.actions.last);return 0;}
         })));
-        e.getDispatcher().register(root);
+        var team=Commands.m_82127_("team");
+        team.executes(c->TeamDispatch.command(c.getSource().m_81375_(),"status"));
+        team.then(Commands.m_82129_("operation",com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+            .executes(c->TeamDispatch.command(c.getSource().m_81375_(),com.mojang.brigadier.arguments.StringArgumentType.getString(c,"operation"))));
+        e.getDispatcher().register(root.then(team));
     }
     private static int run(ServerPlayer p,String action) {
         if(action.equals("enter")) { TestSessions.enter(p);return 1; }
@@ -80,12 +84,13 @@ public final class BotEvents {
         }
         return result;
     }
+    @SubscribeEvent public static void teamReport(PersonalAI.ReportEvent e){TeamDispatch.onReport(e);}
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) { if(e.getEntity() instanceof ServerPlayer p)TestSessions.recover(p); }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
     @SubscribeEvent public static void changed(PlayerEvent.PlayerChangedDimensionEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
-    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { TestSessions.stop(e.getServer()); }
+    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { TeamDispatch.clear();TestSessions.stop(e.getServer()); }
     @SubscribeEvent public static void rosters(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) TestSessions.syncRosters(e.getServer());
+        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) {TestSessions.syncRosters(e.getServer());TeamDispatch.tick(e.getServer());}
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if(e.phase==TickEvent.Phase.END&&e.player instanceof ServerPlayer p&&TestSessions.active(p)) {

@@ -70,9 +70,9 @@ def check():
         with (bot/"build/live-launch.log").open("w") as log:
             client=subprocess.Popen(["java",*args],cwd=game,stdout=log,stderr=subprocess.STDOUT)
             try:
-                suites=sys.argv[1:] or ["check_actions","check_decisions","check_interruptions","check_objectives"]
+                suites=sys.argv[1:] or ["check_actions","check_decisions","check_interruptions","check_objectives","check_teams"]
                 for suite in suites:
-                    if suite not in ("check_actions","check_decisions","check_interruptions","check_objectives"):raise ValueError(suite)
+                    if suite not in ("check_actions","check_decisions","check_interruptions","check_objectives","check_teams"):raise ValueError(suite)
                     subprocess.run([sys.executable,"-u",str(tests/(suite+".py")),str(game)],check=True)
             finally:
                 client.terminate()

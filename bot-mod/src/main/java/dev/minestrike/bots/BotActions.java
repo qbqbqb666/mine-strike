@@ -310,7 +310,7 @@ final class BotActions {
         var r=PracticeBomb.room(p);
         switch(action) {
             case "take" -> {r.issue(p);return "已领取房间 C4";}
-            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在 S 点落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();return "安装中";}
+            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在测试点 S 或 W 落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();return "安装中";}
             case "defuse" -> {r.defuse(p);defusing=true;return "拆除中";}
             case "cancel" -> {cancelUse();return "已取消";}
             default -> throw new IllegalArgumentException("take/plant/defuse/cancel");

@@ -16,12 +16,17 @@ import java.util.*;
 final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     private static final Map<String,PracticeBomb> rooms=new HashMap<>();
     private static final AreaData SITE=new AreaData(new BlockPos(104,17,65),new BlockPos(107,20,68));
+    private static final AreaData WEST=new AreaData(new BlockPos(94,17,65),new BlockPos(97,20,68));
     private final String epoch;
     private boolean issued;
     CompositionC4Entity device;
     private PracticeBomb(ServerPlayer p,String epoch) {
         super(p.m_284548_(),"dust2-practice",SITE);this.epoch=epoch;
     }
+    static PracticeBomb current(String epoch){return rooms.get(epoch);}
+    private String plantedSite="S";
+    boolean issued(){return issued;}
+    String plantedNode(){return plantedSite;}
     static PracticeBomb current(BotPlayer p){return rooms.get(p.room.epoch());}
     static PracticeBomb room(BotPlayer p) {
         return rooms.computeIfAbsent(p.room.epoch(),e->new PracticeBomb(p,e));
@@ -42,6 +47,7 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     }
     void plant(BotPlayer p) {
         if(!canPlant(p))throw new IllegalStateException("安装条件失效");
+        plantedSite=WEST.isPlayerInArea(p)?"W":"S";
         var planted=new CompositionC4Entity(p.m_9236_(),p.m_20185_(),p.m_20186_()+.25,p.m_20189_(),p,this) {
             @Override public void m_8119_() {
                 if(!isDeleting() && getFuse()<=1) { m_146870_();return; }
@@ -78,8 +84,8 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     }
     @Override public PracticeBomb getMap(){return this;}
     @Override public BlastBombState blastState(){return device==null?BlastBombState.NONE:device.getState();}
-    @Override public boolean checkPlayerIsInBombArea(Player p){return SITE.isPlayerInArea(p);}
-    @Override public List<AreaData> getBombAreaData(){return List.of(SITE);}
+    @Override public boolean checkPlayerIsInBombArea(Player p){return SITE.isPlayerInArea(p)||WEST.isPlayerInArea(p);}
+    @Override public List<AreaData> getBombAreaData(){return List.of(SITE,WEST);}
     @Override public boolean checkCanPlacingBombs(String team){return "t".equals(team);}
     @Override public String getGameType(){return "practice";}
     @Override public boolean victoryGoal(){return false;}

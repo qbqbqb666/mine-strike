@@ -19,7 +19,7 @@ import java.util.*;
 import java.util.function.Predicate;
 import static dev.minestrike.bots.PersonalOrders.*;
 
-final class PersonalAI {
+public final class PersonalAI {
     private final TestBot bot;
     private final BotPlayer player;
     private final BotActions actions;
@@ -35,16 +35,17 @@ final class PersonalAI {
     private LivingEntity sensed;
     private Vec3 lastSeen,reportedAt,routeTarget;
     private String behavior="off",lastReceipt="",dropReport="";
-    private static final Vec3 SITE=point("S");
 
-    static final class ReportEvent extends net.minecraftforge.eventbus.api.Event {
+
+    public static final class ReportEvent extends net.minecraftforge.eventbus.api.Event {
         final Report report;
-        ReportEvent(Report report){this.report=report;}
+        final Vec3 position;
+        ReportEvent(Report report,Vec3 position){this.report=report;this.position=position;}
     }
     PersonalAI(TestBot bot,BotPlayer player,BotActions actions){
         this.bot=bot;this.player=player;this.actions=actions;
         mail=new PersonalOrders(player.room.epoch(),bot.team(),bot.m_20148_(),
-            r->net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ReportEvent(r)));
+            r->net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ReportEvent(r,r.kind().equals("sighted")?lastSeen:bot.m_20182_())));
         shop=new PersonalShop(player,mail);
     }
     static Vec3 point(String name){
@@ -57,6 +58,7 @@ final class PersonalAI {
         return id==null?"":id.m_135815_();
     }
     private long now(){return bot.m_9236_().m_46467_();}
+    PersonalShop.BuyCosts buyCosts(){return shop.buyCosts();}
     String status(){return (enabled?"on ":"off ")+behavior+" v"+mail.version+" "+lastReceipt;}
     private void report(String kind,String detail){
         mail.report(now(),kind,detail);lastReceipt=kind+" "+detail;
@@ -289,12 +291,12 @@ final class PersonalAI {
         var room=PracticeBomb.current(player);
         if(awaitingPlant&&actions.planting()==0){
             awaitingPlant=false;
-            if(room!=null&&room.device!=null&&!carry()){report("planted","S");finish("complete","planted");arm();}
+            if(room!=null&&room.device!=null&&!carry()){report("planted",room.plantedNode());finish("complete","planted");arm();}
         }
         if(awaitingDefuse&&!actions.defusing()){
             awaitingDefuse=false;
             if(room!=null&&room.device!=null&&room.device.getState().name().equals("DEFUSED")){
-                report("defused","S");finish("complete","defused");arm();
+                report("defused",room.plantedNode());finish("complete","defused");arm();
             }
         }
     }
@@ -309,18 +311,18 @@ final class PersonalAI {
         if(deadline-now()<remaining){finish("failed","deadline");return true;}
         return PersonalOrders.commit(deadline-now(),remaining,restart);
     }
-    private void objective(Goal goal,long deadline){
+    private void objective(Goal goal,long deadline,String node){
         var room=PracticeBomb.current(player);
         if(goal==Goal.PLANT){
             if(!carry()||!bot.team().equals("t")){finish("failed","not carrier");return;}
-            if(!arrive(SITE,1.1))return;
+            if(!arrive(point(node.equals("W")?"W":"S"),1.1))return;
             actions.select(slot(PracticeBomb::isBomb));
             if(!bot.m_20096_())return;
             if(deadline-now()<player.m_21205_().m_41779_()){finish("failed","plant deadline");arm();return;}
             actions.bomb("plant");awaitingPlant=true;state("plant");return;
         }
         if(!bot.team().equals("ct")){finish("failed","requires CT");return;}
-        if(!arrive(SITE,1.5))return;
+        if(!arrive(point(node),1.5))return;
         if(room==null||room.device==null||room.device.isDeleting()){finish("cancelled","no active device");return;}
         var device=room.device;
         if(device.getDemolisher()!=null){finish("cancelled","already assigned");return;}
@@ -385,7 +387,7 @@ final class PersonalAI {
         Vec3 target=point(o.node());String item=utility(o.goal());
         if(!item.isEmpty()){useUtility(o,target,item);return;}
         switch(o.goal()){
-            case PLANT,DEFUSE->{objective(o.goal(),o.deadline());return;}
+            case PLANT,DEFUSE->{objective(o.goal(),o.deadline(),o.node());return;}
             case RECOVER->{
                 if(carry()){finish("complete","carrying");return;}
                 if(!bot.team().equals("t")){finish("failed","requires T");return;}
@@ -475,8 +477,8 @@ final class PersonalAI {
         String trade=shop.tick(t,order==null?"":utility(order.goal()));
         if(trade.startsWith("buy")||trade.equals("refund")){report("transaction",trade);return;}
         if(order!=null){task(order);return;}
-        if(carry()&&!autoPlantBlocked){objective(Goal.PLANT,Long.MAX_VALUE);return;}
-        if(loneDefuser()){objective(Goal.DEFUSE,Long.MAX_VALUE);return;}
+        if(carry()&&!autoPlantBlocked){objective(Goal.PLANT,Long.MAX_VALUE,"S");return;}
+        if(loneDefuser()){objective(Goal.DEFUSE,Long.MAX_VALUE,PracticeBomb.current(player).plantedNode());return;}
         if(usable()<0){
             var drop=findDrop(PersonalAI::loaded);
             if(drop!=null){

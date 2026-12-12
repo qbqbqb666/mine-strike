@@ -76,6 +76,12 @@ public class ActionRoomCheck {
             }
         }
         s.add("entities",entities);
+        var teamSeats=new JsonObject();
+        for(var entry:bots.entrySet()){
+            var bot=entry.getValue();
+            if(bot.m_6084_())teamSeats.addProperty(entry.getKey(),TeamDispatch.role(bot));
+        }
+        s.add("teamSeats",teamSeats);
         var hg=new JsonArray();for(var stack:p.m_150109_().f_35974_)if(stack.m_41720_() instanceof IGun)hg.add(stack(stack));s.add("hostGuns",hg);
         s.addProperty("hostBombs",p.m_150109_().m_18947_(com.phasetranscrystal.blockoffensive.item.BOItemRegister.C4.get()));
         s.addProperty("walked",walked);s.addProperty("botWalked",botWalked);
@@ -91,6 +97,14 @@ public class ActionRoomCheck {
     private int run(ServerPlayer p,String line)throws Exception{
         var v=line.split(" ");
         switch(v[0]){
+            case "team" -> {return command(p,line);}
+            case "human-defuse" -> {
+                for(var entity:p.m_284548_().m_8583_())if(entity instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity d){
+                    if(!d.checkDemolisher(p))return 0;
+                    d.setDemolisher(p);return d.getDemolisher()==p?1:0;
+                }
+                return 0;
+            }
             case "enter" -> {if(!TestSessions.active(p))TestSessions.enter(p);return TestSessions.active(p)?1:0;}
             case "side" -> {TestSessions.switchTeam(p,v[1]);return 1;}
             case "spawn" -> {
