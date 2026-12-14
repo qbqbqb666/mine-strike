@@ -136,12 +136,26 @@ public class ShopMixinTest {
         MusicBoxesTest.mixins(transformer);
         String prefix="com.phasetranscrystal.";
         String[] targets={"blockoffensive.map.shop.ItemType","blockoffensive.map.CSGameMap","fpsmatch.core.shop.ShopData","fpsmatch.core.shop.FPSMShop","fpsmatch.core.shop.slot.ShopSlot","fpsmatch.util.FPSMUtil",
-                "fpsmatch.common.client.screen.EditorShopContainer","fpsmatch.common.client.screen.EditShopSlotMenu",
+                "fpsmatch.common.entity.drop.MatchDropEntity","fpsmatch.common.client.screen.EditorShopContainer","fpsmatch.common.client.screen.EditShopSlotMenu",
                 "fpsmatch.common.client.screen.VanillaGuiRegister","fpsmatch.common.packet.shop.OpenEditorC2SPacket","fpsmatch.common.item.ShopEditTool", "blockoffensive.client.key.OpenShopKey"};
         Map<String,byte[]> transformed=new HashMap<>();
         for(String target:targets){String name=prefix+target;byte[] before=resource(name),after=transformer.transformClassBytes(name,name,before);
             if(Arrays.equals(before,after))throw new AssertionError("Mixin did not apply: "+name);transformed.put(name,after);
         }
+        for (String target : List.of("fpsmatch.core.shop.ShopData", "fpsmatch.common.entity.drop.MatchDropEntity")) {
+            ClassNode node = new ClassNode();
+            new ClassReader(transformed.get(prefix + target)).accept(node, 0);
+            var entries = target.endsWith("ShopData") ? List.of("handleBuy") : List.of("m_6123_", "m_6096_");
+            for (String entry : entries) {
+                var method = node.methods.stream().filter(m -> m.name.equals(entry)).findFirst().orElseThrow();
+                var firstCall = Arrays.stream(method.instructions.toArray()).filter(MethodInsnNode.class::isInstance)
+                        .map(MethodInsnNode.class::cast).filter(call -> call.owner.equals(node.name)).findFirst().orElseThrow();
+                var guard = node.methods.stream().filter(m -> m.name.equals(firstCall.name)).findFirst().orElseThrow();
+                if (!methodCode(guard).contains("dev/minestrike/skins/ThrowableLimits.fits"))
+                    throw new AssertionError("Missing carry limit before " + entry);
+            }
+        }
+        System.out.println("PASS: throwable limits precede purchases, automatic and manual match pickups");
         String ammoTarget = "com.atsuishio.superbwarfare.data.gun.AmmoConsumer";
         ClassNode originalAmmo = new ClassNode(), actualAmmo = new ClassNode();
         new ClassReader(resource(ammoTarget)).accept(originalAmmo, 0);

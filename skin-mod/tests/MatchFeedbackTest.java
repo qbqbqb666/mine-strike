@@ -52,6 +52,15 @@ public class MatchFeedbackTest {
         check(state.methods.stream().filter(m->m.name.equals("startNewRound")).noneMatch(m->calls(m,"minestrike$start")>0),"No sub-round reset");
         var live=state.methods.stream().filter(m->m.name.equals("minestrike$combatLive")).findFirst().orElseThrow();Set<String> flags=new HashSet<>();for(var i:live.instructions)if(i instanceof FieldInsnNode f)flags.add(f.name);check(flags.containsAll(Set.of("isWaiting","isWarmTime","isPause","isWaitingWinner")),"No warmup/countdown/pause/settled damage");
         String tab="com.phasetranscrystal.blockoffensive.client.screen.hud.CSGameTabRenderer";ClassNode display=new ClassNode();new ClassReader(transformer.transformClassBytes(tab,tab,bytes(tab))).accept(display,0);
+        for(String name:List.of("onPlayerKilledByGun","handlePlayerDeathMessage","handlePlayerDeath"))
+            check(state.methods.stream().anyMatch(m->m.name.equals(name)&&calls(m,"minestrike$assists")==1),"Correct assist direction in "+name);
+        check(state.methods.stream().filter(m->calls(m,"minestrike$assistName")==1).count()==2,"Both feed paths use current team");
+        String packet="com.phasetranscrystal.fpsmatch.common.packet.GameTabStatsS2CPacket";
+        ClassNode sync=new ClassNode();new ClassReader(transformer.transformClassBytes(packet,packet,bytes(packet))).accept(sync,0);
+        check(sync.methods.stream().anyMatch(m->m.name.equals("encode")&&calls(m,"minestrike$writeHeads")==1)
+            &&sync.methods.stream().anyMatch(m->m.name.equals("<init>")&&calls(m,"minestrike$readHeads")==1),"TAB headshot sync");
+        var row=display.methods.stream().filter(m->m.name.equals("renderPlayerRow")).findFirst().orElseThrow();
+        check(calls(row,"minestrike$kills")==3&&calls(row,"minestrike$deaths")==1&&calls(row,"minestrike$liveAssists")==1,"Live totals and percentage denominator");
         check(display.methods.stream().filter(m->m.name.equals("renderPlayerRow")).anyMatch(m->calls(m,"minestrike$damage")==1),"TAB damage cell uses new units");
         check(display.methods.stream().filter(m->m.name.equals("lambda$render$0")).anyMatch(m->calls(m,"minestrike$sortDamage")==2),"TAB comparator uses same stats");
         var util=new ClassNode();new ClassReader(bytes("com.phasetranscrystal.fpsmatch.util.FPSMUtil")).accept(util,0);

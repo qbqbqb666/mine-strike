@@ -1,6 +1,9 @@
 package dev.minestrike.skins;
 
 import com.phasetranscrystal.blockoffensive.map.CSGameMap;
+import com.phasetranscrystal.fpsmatch.core.map.MapTeams;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.damagesource.DamageSource;
@@ -29,6 +32,20 @@ public final class MatchDamage {
     }
     public static boolean eligible(boolean live,boolean sameMap,String attackerTeam,String victimTeam,boolean self) {
         return live && sameMap && !self && !attackerTeam.isEmpty() && !victimTeam.isEmpty() && !attackerTeam.equals(victimTeam);
+    }
+    public static Map<UUID,Map<UUID,Float>> assists(MapTeams teams,Entity victim,Entity killer) {
+        if(killer instanceof ThrowableItemProjectile thrown)killer=thrown.m_19749_();
+        if(killer==null)return Map.of();
+        UUID dead=victim.m_20148_(),owner=killer.m_20148_();
+        var team=teams.getTeamByPlayer(owner).orElse(null);
+        if(team==null||team.hasPlayer(dead))return Map.of();
+        Map<UUID,Float> hits=new LinkedHashMap<>();
+        for(var player:team.getPlayersData()){
+            if(owner.equals(player.getOwner()))continue;
+            Float amount=player.getDamageData().get(dead);
+            if(amount!=null)hits.put(player.getOwner(),amount);
+        }
+        return Map.of(dead,hits);
     }
     public static void record(Player target,DamageSource source,float before,float maximum) {
         if(!(target instanceof ServerPlayer victim)||!(source.m_7639_() instanceof ServerPlayer attacker))return;

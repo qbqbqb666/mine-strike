@@ -954,16 +954,22 @@ public final class PersonalAI {
             case PLANT,DEFUSE->{
                 if(dust!=null)pace(o,target);
                 if(personal!=null&&personal.travel.approaching(now()))return;
-                objective(o.goal(),o.deadline(),o.node());return;
+                try{objective(o.goal(),o.deadline(),o.node());}
+                catch(IllegalArgumentException|IllegalStateException ex){
+                    report("rejected",ex.getMessage());
+                    finish("failed","objective rejected");arm();
+                }
+                return;
             }
             case RECOVER->{
                 if(dust!=null)pace(o,target);
                 if(carry()){finish("complete","carrying");return;}
                 if(!bot.team().equals("t")){finish("failed","requires T");return;}
                 if(partner(true)!=null||(now()-mail.objectiveAt<60&&mail.objective.equals("held"))){finish("cancelled","ally carries");return;}
-                var drop=findDrop(PracticeBomb::isBomb);
-                if(drop==null){if(arrive(target,1.1))finish("failed","drop missing");return;}
-                if(arrive(drop.m_20182_(),2.4)){pickup(drop,false);if(carry())finish("complete","recovered");}
+                var drop=player.official()?personal.room.droppedItem:findDrop(PracticeBomb::isBomb);
+                if(drop==null||!drop.m_6084_()){if(arrive(target,1.1))finish("failed","drop missing");return;}
+                if(player.official())arrive(drop.m_20182_(),bot.m_142582_(drop)?2.4:.8);
+                else if(arrive(drop.m_20182_(),2.4)){pickup(drop,false);if(carry())finish("complete","recovered");}
                 return;
             }
             case HANDOFF->{
@@ -1064,6 +1070,14 @@ public final class PersonalAI {
                 return;
             }
             if(actions.traveling())actions.stopMove();
+        }
+        if(order!=null&&order.goal()==Goal.RECOVER&&player.official()&&t>=nextPickup){
+            var drop=room.droppedItem;
+            if(drop!=null&&drop.m_6084_()&&bot.m_20280_(drop)<=5.76&&!(drop instanceof ItemEntity item&&item.m_32063_())
+                    &&bot.m_142582_(drop)&&!carry()){
+                pickup(drop,false);
+                if(carry()){finish("complete","recovered");return;}
+            }
         }
         if(react(t,order,enemy,oldContact))return;
         if(!planning&&!dirty){

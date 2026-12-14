@@ -50,8 +50,12 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     }
     boolean canPlant(BotPlayer p) {
         ItemStack held=p.m_21205_();
-        if(p.official())return device==null&&p.body.team().equals("t")&&isBomb(held)&&p.body.m_20096_()
-            &&p.room.map().checkPlayerIsInBombArea(p)&&p.room.map().checkCanPlacingBombs(p.body.team());
+        if(p.official()){
+            var map=p.room.map();
+            var team=map.getTTeam();
+            return device==null&&team.hasPlayer(p.m_20148_())&&isBomb(held)&&p.body.m_20096_()
+                &&map.checkPlayerIsInBombArea(p)&&map.checkCanPlacingBombs(team.getFixedName());
+        }
         return issued && device==null && p.body.team().equals("t") && isBomb(held)
             && held.m_41783_()!=null && epoch.equals(held.m_41783_().m_128461_("MineStrikePracticeBomb"))
             && p.body.m_20096_() && checkPlayerIsInBombArea(p);

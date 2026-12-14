@@ -236,6 +236,12 @@ final class ApproachPlan {
             }
         }
         if(route==null)return false;
+        if(p.job.goal()==Goal.PLANT&&p.room.official&&destination.equals(p.map.zone(p.bot.m_20182_()))
+                &&p.bot.player.room.map().checkPlayerIsInBombArea(p.bot.player)){
+            route=p.attack.opening=null;
+            p.ai.dust.cancel();p.bot.actions.stopMove();
+            return false;
+        }
         if(p.objective.directDefuse()){
             p.round.regroup.leave(p.bot.m_20148_());p.ai.dust.cancel();p.bot.actions.stopMove();route=null;
             return false;

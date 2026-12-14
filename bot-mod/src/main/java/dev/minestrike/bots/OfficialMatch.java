@@ -76,6 +76,7 @@ public final class OfficialMatch {
         waiting=true;
         var difficulty=Difficulty.valueOf(MatchSeats.difficulty().toUpperCase(Locale.ROOT));
         for(var p:players.values()){
+            map.clearPlayerInventory(p,RoundItems::expired);
             var team=map.getMapTeams().getTeamByPlayer(p).orElseThrow();
             var data=team.getPlayerData(p.m_20148_()).orElseThrow();
             var pos=data.getSpawnPointsData().getPosition();

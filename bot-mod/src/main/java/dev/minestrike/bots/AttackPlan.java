@@ -78,13 +78,31 @@ final class AttackPlan {
         review=now+200;
         BotMod.LOG.info("[bot-turn] {} {} {} -> {} reports={}/{} via={}",p.room.epoch,now,from,to,seen,other,opening);
     }
+    private boolean nearest(Job recovery){
+        if(p.active()&&p.job.goal()==Goal.RECOVER)return true;
+        var point=p.map.points.get(recovery.node());
+        double distance=p.map.distance(p.bot.m_20182_(),point);
+        for(var mate:p.others){
+            var plan=mate.brain.personal;
+            if(plan!=null&&(!plan.eligible(recovery)||mate.brain.mail.order!=null&&!plan.active()))continue;
+            double other=p.map.distance(mate.m_20182_(),point);
+            if(other<distance||other==distance&&mate.m_19879_()<p.bot.m_19879_())return false;
+        }
+        return true;
+    }
     Job choose(long now){
         var holder=p.room.seats.get(p.room.lastCarrier);
         var carrier=holder==null?null:holder.brain.personal;
         boolean carrying=p.ai.carry();
         if(!carrying&&p.room.lastCarrier==null&&p.room.dropNode!=null){
+            opening=null;
             var recovery=p.follow(p.room.dropNode);
-            if(recovery!=null){opening=null;return recovery;}
+            if(!p.room.official){
+                if(recovery!=null)return recovery;
+            }else{
+                if(recovery!=null&&nearest(recovery))return recovery;
+                return p.post("recover-cover",p.map.zones.get(p.room.dropNode));
+            }
         }
         if(p.site==null||carrying!=carried){
             if(!carrying&&holder!=null&&holder.brain.enabled&&holder.brain.mail.order==null&&(carrier==null||carrier.site==null))return null;

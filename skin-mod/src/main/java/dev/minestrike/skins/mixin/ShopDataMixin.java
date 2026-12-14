@@ -21,6 +21,7 @@ public abstract class ShopDataMixin {
     }
     @Inject(method = "handleBuy", at = @At("HEAD"), cancellable = true, remap = false)
     private void bundleCapacity(ServerPlayer player, ShopSlot slot, CallbackInfo ci) {
+        if (!ThrowableLimits.fits(player, ShopBundles.unpack(slot.process()))) { ci.cancel(); return; }
         if (ShopBundles.isBundle(slot) && !ShopBundles.canFit(slot, player)) { ShopBundles.full(player); ci.cancel(); }
     }
     @Inject(method = "handleReturn", at = @At("HEAD"), cancellable = true, remap = false)

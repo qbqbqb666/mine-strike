@@ -27,6 +27,15 @@ public final class OfficialMixin {
     }
     @Mixin(value=BaseMap.class,remap=false)
     public static abstract class Transfer {
+        @Inject(method="clearPlayerInventory(Ljava/util/UUID;Ljava/util/function/Predicate;)V",at=@At("HEAD"),cancellable=true)
+        private void clearSeat(UUID id,java.util.function.Predicate<net.minecraft.world.item.ItemStack> match,CallbackInfo ci){
+            var player=OfficialMatch.account(id);
+            var map=(BaseMap)(Object)this;
+            if(player!=null&&map.getMapTeams().getTeamByPlayer(id).isPresent()){
+                map.clearPlayerInventory(player,match);
+                ci.cancel();
+            }
+        }
         @Inject(method="teleportToPoint",at=@At("HEAD"),cancellable=true)
         private void humanOnly(ServerPlayer player,SpawnPointData point,CallbackInfo ci){
             if(OfficialMatch.bot(player))ci.cancel();

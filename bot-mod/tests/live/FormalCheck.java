@@ -1,6 +1,16 @@
 package bench;
 
 import com.google.gson.*;
+import com.phasetranscrystal.blockoffensive.client.screen.hud.CSGameHud;
+import com.phasetranscrystal.blockoffensive.data.DeathMessage;
+import com.phasetranscrystal.blockoffensive.item.BOItemRegister;
+import com.phasetranscrystal.blockoffensive.map.CSGameMap;
+import com.phasetranscrystal.fpsmatch.common.client.FPSMClient;
+import com.tacz.guns.api.event.common.EntityKillByGunEvent;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import dev.minestrike.bots.*;
 import dev.minestrike.skins.*;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,12 +23,70 @@ final class FormalCheck {
         var field=type.getDeclaredField(name);field.setAccessible(true);return field;
     }
     private static Object field(Object o,String key)throws Exception{return member(o.getClass(),key).get(o);}
+    private static List<ServerPlayer> bots(String side) {
+        var map=MatchLobby.map();
+        var team=side.equals("t")?map.getTTeam():map.getCTTeam();
+        return team.getPlayerList().stream().map(OfficialMatch::account).filter(Objects::nonNull).toList();
+    }
+    private static ServerPlayer carrier() {
+        return bots("t").stream().filter(p->p.m_150109_().m_18947_(BOItemRegister.C4.get())>0).findFirst().orElseThrow();
+    }
+    private static void scoreEvent(String side)throws Exception{
+        var map=MatchLobby.map();
+        var attackers=bots(side);
+        var killer=attackers.get(0);
+        var helper=attackers.get(1);
+        var victim=bots(side.equals("t")?"ct":"t").get(0);
+        var teams=map.getMapTeams();
+        teams.addHurtData(killer,victim.m_20148_(),victim.m_21233_()*.6f);
+        teams.addHurtData(helper,victim.m_20148_(),victim.m_21233_()*.4f);
+        teams.addHurtData(victim,attackers.get(2).m_20148_(),victim.m_21233_()*.7f);
+        var inv=killer.m_150109_();
+        int selected=inv.f_35977_;
+        for(int i=0;i<9;i++)if(inv.m_8020_(i).m_41720_() instanceof com.tacz.guns.api.item.IGun){inv.f_35977_=i;break;}
+        CSGameMap.onPlayerKilledByGun(new EntityKillByGunEvent(null,(TestBot)field(victim,"body"),(TestBot)field(killer,"body"),
+            null,null,0,null,true,1,net.minecraftforge.fml.LogicalSide.SERVER));
+        inv.f_35977_=selected;
+        map.handlePlayerDeath(victim,killer);
+        map.syncToClient();
+    }
     static void run(ServerPlayer p,String[] v)throws Exception{
         active=true;
         var map=MatchLobby.map();
         var mc=Minecraft.m_91087_();
         switch(v[1]){
             case "state" -> {}
+            case "stale" -> {
+                for(var actor:bots("t")){
+                    var stack=new ItemStack(Items.f_42411_);
+                    stack.m_41784_().m_128359_(RoundItems.EPOCH,"expired-test");
+                    actor.m_150109_().m_36054_(stack);
+                    actor.m_150109_().m_36054_(BOItemRegister.C4.get().m_7968_());
+                }
+            }
+            case "loose" -> {
+                for(var defender:bots("ct")){
+                    var brain=field(field(defender,"body"),"brain");
+                    var command=brain.getClass().getDeclaredMethod("command",String.class);
+                    command.setAccessible(true);
+                    command.invoke(brain,"ai off");
+                }
+                var actor=carrier();
+                var body=(TestBot)field(actor,"body");
+                var inv=actor.m_150109_();
+                int i=0;
+                while(!inv.m_8020_(i).m_150930_(BOItemRegister.C4.get()))i++;
+                var drop=new ItemEntity(p.m_284548_(),body.m_20185_(),body.m_20186_()+.2,body.m_20189_(),inv.m_8020_(i).m_41620_(1));
+                drop.m_32010_(36);
+                p.m_284548_().m_7967_(drop);
+            }
+            case "site" -> {
+                var body=(TestBot)field(carrier(),"body");
+                var plan=field(field(body,"brain"),"personal");
+                var point=(Vec3)((Map<?,?>)field(field(plan,"map"),"points")).get(field(field(plan,"job"),"node"));
+                body.m_7678_(point.f_82479_,point.f_82480_,point.f_82481_,0,0);
+            }
+            case "stats" -> scoreEvent(v[2]);
             case "lobby" -> MatchLobby.action(p,v[2]);
             case "open" -> mc.execute(()->net.minecraft.client.KeyMapping.m_90835_(SkinClient.OPEN.getKey()));
             case "click" -> mc.execute(()->{
@@ -48,6 +116,17 @@ final class FormalCheck {
         var result=new JsonObject();
         var map=MatchLobby.map();
         result.addProperty("start",map.isStart);
+        result.addProperty("planted",field(map,"c4")!=null);
+        var hud=CSGameHud.getInstance().getDeathMessageHud();
+        synchronized(field(hud,"queueLock")){
+            for(Object line:(List<?>)field(hud,"messageQueue")){
+                DeathMessage msg=(DeathMessage)field(line,"message");
+                if(msg.isHeadShot()){
+                    result.addProperty("assist",msg.getAssist().getString());
+                    result.addProperty("assistStyle",msg.getAssist().toString());
+                }
+            }
+        }
         result.addProperty("busy",MapBaseline.busy(map));
         result.addProperty("baseline",MapBaseline.exists(map));
         result.addProperty("live",map.canRestTime()&&map.isStart);
@@ -106,6 +185,15 @@ final class FormalCheck {
             var team=map.getMapTeams().getTeamByPlayer(player).orElseThrow();
             var data=team.getPlayerData(slot.id()).orElseThrow();
             b.addProperty("team",team.name);b.addProperty("alive",data.isLiving());b.addProperty("kills",data.getKills()+data._kills());b.addProperty("deaths",data.getDeaths()+data._deaths());
+            b.addProperty("carried",player.m_150109_().m_18947_(BOItemRegister.C4.get()));
+            b.addProperty("expired",player.m_150109_().m_36022_(RoundItems::expired,0,player.f_36095_.m_39730_()));
+            b.addProperty("assists",data.getAssists()+data._assists());
+            b.addProperty("heads",data.getHeadshotKills());
+            FPSMClient.getGlobalData().getPlayerTabData(slot.id()).ifPresent(row->{
+                b.addProperty("tabHeads",row.getHeadshotKills());
+                b.addProperty("tabKills",row.getKills()+row._kills());
+                b.addProperty("tabAssists",row.getAssists()+row._assists());
+            });
             b.addProperty("money",map.getShop(player).orElseThrow().getPlayerShopData(player).getMoney());
             b.addProperty("items",java.util.stream.IntStream.range(0,player.m_150109_().m_6643_()).filter(i->!player.m_150109_().m_8020_(i).m_41619_()).count());
             var body=(TestBot)field(player,"body");
@@ -114,6 +202,7 @@ final class FormalCheck {
                 b.addProperty("x",body.m_20185_());b.addProperty("z",body.m_20189_());
                 b.addProperty("level",field(field(body,"brain"),"difficulty").toString());
                 b.addProperty("ai",body.decisionStatus());
+                b.addProperty("role",TeamDispatch.role(body));
                 var method=TestBot.class.getDeclaredMethod("agent");method.setAccessible(true);
                 b.addProperty("agent",AgentSkins.chosen(team.name,slot.choices()).equals(method.invoke(body)));
             }

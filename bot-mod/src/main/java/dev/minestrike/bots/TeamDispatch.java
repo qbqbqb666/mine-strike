@@ -145,6 +145,7 @@ public final class TeamDispatch {
         final Side t=new Side(),ct=new Side();
         String dropNode,installed,carrierNode;
         UUID lastCarrier;
+        Entity droppedItem;
         boolean sawDevice,finished,defused,official;
         DustRound dust;
         DustDemo demo;
@@ -206,7 +207,8 @@ public final class TeamDispatch {
                 }else{
                     if(dust!=null)dust.observe(e);
                     var stack=e instanceof MatchDropEntity d?d.getItem():e instanceof ItemEntity d?d.m_32055_():ItemStack.f_41583_;
-                    if(roomBomb(stack,epoch))loose=e;
+                    if(roomBomb(stack,epoch)&&(!official||dust.map.bounds.contains(e.m_20182_())
+                            &&!e.getPersistentData().m_128441_("MineStrikeTestSession")))loose=e;
                 }
             }
             if(dust!=null)for(var b:seats.values())if(!alive.contains(b.m_20148_())&&!b.m_6084_())dust.death(b);
@@ -226,7 +228,10 @@ public final class TeamDispatch {
             }
             if(holder!=null)held(holder);
             else if(lastCarrier!=null){dropNode=carrierNode;lastCarrier=null;}
-            if(loose!=null){
+            if(official){
+                droppedItem=holder==null&&installed==null?loose:null;
+                if(droppedItem!=null)dropNode=location(droppedItem.m_20182_());
+            }else if(loose!=null){
                 for(var b:seats.values())if(b.team().equals("t")&&b.m_20280_(loose)<=400&&b.m_142582_(loose)){
                     dropNode=location(loose.m_20182_());break;
                 }
