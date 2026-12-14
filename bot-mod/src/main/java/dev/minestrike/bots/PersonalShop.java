@@ -22,7 +22,7 @@ final class PersonalShop {
     private final List<Offer> purchases=new ArrayList<>();
     private final Deque<Offer> cart=new ArrayDeque<>();
     private long window=-1;
-    private boolean planned;
+    private boolean planned,supplied;
 
     PersonalShop(BotPlayer player,PersonalOrders orders){this.player=player;this.orders=orders;}
     private static String id(ItemStack s){
@@ -157,10 +157,41 @@ final class PersonalShop {
             }
         }
     }
+    private Offer supply(int available,PersonalPlan plan){
+        if(supplied||!owns(PersonalShop::vest))return null;
+        boolean limited=orders.budget.equals("limited");
+        if(!limited&&plan.ct&&!owns(s->s.m_150930_(BOItemRegister.BOMB_DISPOSAL_KIT.get()))&&plan.economy.needsKit()){
+            var kit=cheapest(ItemType.EQUIPMENT,s->s.m_150930_(BOItemRegister.BOMB_DISPOSAL_KIT.get()));
+            if(kit!=null&&kit.cost<=available)return kit;
+        }
+        supplied=true;
+        if(limited&&random.nextInt(100)>=35)return null;
+        var options=offers(ItemType.THROWABLE,s->{
+            String key=id(s);
+            return (key.equals("smokegrenade")||key.equals("flashbang"))&&!owns(it->id(it).equals(key));
+        });
+        options.removeIf(o->o.cost>available);
+        if(options.isEmpty())return null;
+        if(options.size()==2){
+            int smoke=plan.economy.smokePreference();
+            var preferred=random.nextInt(100)<smoke?"smokegrenade":"flashbang";
+            if(!options.get(0).id.equals(preferred))Collections.swap(options,0,1);
+            if(!limited&&options.get(0).cost+options.get(1).cost<=available&&random.nextInt(100)<65)
+                cart.add(options.get(1));
+        }
+        if(!limited&&random.nextInt(100)<40){
+            int left=available-options.get(0).cost-cart.stream().mapToInt(Offer::cost).sum();
+            var extra=Set.of("hegrenade",plan.ct?"incendiary":"molotov","decoy");
+            var items=offers(ItemType.THROWABLE,s->extra.contains(id(s))&&!owns(it->id(it).equals(id(s))));
+            items.removeIf(o->o.cost>left);
+            if(!items.isEmpty())cart.add(items.get(random.nextInt(items.size())));
+        }
+        return options.get(0);
+    }
     String tick(long now,String utility){
         if(orders.budget.isEmpty()||now>orders.budgetUntil)return "";
         if(window!=orders.budgetAt){
-            window=orders.budgetAt;rejected.clear();cart.clear();planned=false;
+            window=orders.budgetAt;rejected.clear();cart.clear();planned=supplied=false;
         }
         int available=player.shop.getPlayerShopData(player).getMoney()-orders.reserve;
         if(available<0||orders.budget.equals("save")){
@@ -174,9 +205,13 @@ final class PersonalShop {
             }
             return "save";
         }
+        var plan=player.body.brain.personal;
+        boolean automatic=plan!=null&&plan.economy.automatic();
+        if(automatic&&(plan.room.finished||plan.room.sawDevice))return "equipped";
         if(!planned)plan(available);
         Offer next=cart.poll();
-        if(next==null&&!orders.budget.equals("limited")){
+        if(next==null&&automatic)next=supply(available,plan);
+        else if(next==null&&!orders.budget.equals("limited")){
             if(!utility.isEmpty()&&!owns(s->PersonalAI.itemId(s).equals(utility)))
                 next=cheapest(ItemType.THROWABLE,s->PersonalAI.itemId(s).equals(utility));
             if(next==null&&player.body.team().equals("ct")&&orders.order!=null&&orders.order.goal()==PersonalOrders.Goal.DEFUSE){
@@ -195,5 +230,5 @@ final class PersonalShop {
             return "rejected "+next.index;
         }
     }
-    void expire(){purchases.clear();rejected.clear();cart.clear();planned=false;}
+    void expire(){purchases.clear();rejected.clear();cart.clear();planned=supplied=false;}
 }

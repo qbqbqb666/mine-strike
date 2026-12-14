@@ -1,26 +1,38 @@
 package dev.minestrike.bots;
 
 import java.util.*;
+import club.pisquad.minecraft.csgrenades.entity.CounterStrikeGrenadeEntity;
+import club.pisquad.minecraft.csgrenades.entity.FlashBangEntity;
+import club.pisquad.minecraft.csgrenades.entity.SmokeGrenadeEntity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.phys.Vec3;
 import static dev.minestrike.bots.TeamDispatch.*;
 
 final class DustRound {
     private final Room room;
+    private final Set<FlashBangEntity> flashes=new HashSet<>();
+    private final Map<SmokeGrenadeEntity,Set<BlockPos>> clouds=new HashMap<>();
     final DustMap map=DustMap.get();
     static final class Squad {
         final DustStrategy intel=new DustStrategy();
+        final Map<String,Long> coveredUntil=new HashMap<>();
         final Set<Integer> alive=new HashSet<>();
         final List<Vec3> friends=new ArrayList<>();
         void clear(){alive.clear();friends.clear();}
     }
     private final Squad t=new Squad(),ct=new Squad();
+    List<DefensePlan.Post> formation;
+    final RetakeSync regroup=new RetakeSync();
     long end;
     int number;
     DustRound(Room room){this.room=room;begin();}
     private void begin(){
+        formation=null;regroup.reset();
         number++;end=room.now()+(room.demo==null?2400:room.demo.duration());
         t.intel.begin(room.now());ct.intel.begin(room.now());
+        t.coveredUntil.clear();ct.coveredUntil.clear();
+        flashes.clear();clouds.clear();
     }
     void next(String winner){
         if(!winner.equals("t")&&!winner.equals("ct"))throw new IllegalArgumentException("下一局需指定上局胜方 t 或 ct");
@@ -61,8 +73,33 @@ final class DustRound {
     void death(TestBot bot){
         squad(bot.team()).intel.lost(map.zone(bot.m_20182_()),room.now());
     }
+    void observe(Entity item){
+        if(!(item instanceof FlashBangEntity||item instanceof SmokeGrenadeEntity)
+                ||!room.official&&!room.epoch.equals(item.getPersistentData().m_128461_("MineStrikeTestSession")))return;
+        if(item instanceof FlashBangEntity flash)flashes.add(flash);
+        if(item instanceof SmokeGrenadeEntity smoke&&!clouds.containsKey(smoke)&&!smoke.getSpreadBlocks().isEmpty())
+            clouds.put(smoke,new HashSet<>(smoke.getSpreadBlocks()));
+    }
+    boolean obscured(Vec3 from,Vec3 to){
+        if(clouds.isEmpty())return false;
+        int steps=Math.max(1,(int)Math.ceil(from.m_82554_(to)*2));
+        Vec3 delta=to.m_82546_(from).m_82490_(1.0/steps);
+        for(int i=0;i<=steps;i++){
+            Vec3 p=from.m_82549_(delta.m_82490_(i));
+            BlockPos cell=BlockPos.m_274561_(p.f_82479_,p.f_82480_,p.f_82481_);
+            for(var cloud:clouds.values())if(cloud.contains(cell))return true;
+        }
+        return false;
+    }
     void update(){
+        clouds.keySet().removeIf(e->!e.m_6084_());
+        flashes.removeIf(f->{
+            boolean fired=f.m_20088_().m_135370_(CounterStrikeGrenadeEntity.Companion.isExplodedAccessor());
+            if(fired)for(var b:room.seats.values())if(b.brain.enabled)b.brain.flash(f.m_20182_());
+            return fired||!f.m_6084_();
+        });
         long now=room.now();
+        regroup.clearAbsent(room.seats.keySet(),now);
         t.intel.update(now,ct.alive);ct.intel.update(now,t.alive);
         if(room.installed==null&&now>=end)room.finished=true;
     }

@@ -1,0 +1,15 @@
+{
+  "RAMP":{"weight": 21.75, "stops": ["N024", "N026", "N149", "N027", "N028", "N029"], "rally": "N027"},
+  "RAMP_BOX":{"weight": 16.75, "stops": ["N024", "N026", "N149", "N230", "N282"], "rally": "N230"},
+  "CT_BOX":{"weight": 21.75, "stops": ["N024", "N025", "N114", "N143"], "rally": "N114"},
+  "MID_BOX":{"weight": 18.75, "stops": ["N046", "N331", "N257", "N034"], "rally": "N034"},
+  "MID_SHORT":{"weight": 8.0, "stops": ["N046", "N038", "N257", "N034"], "rally": "N034"},
+  "LONG_LOOP":{"weight": 13.0, "stops": ["N046", "N058", "N061", "N027", "N028"], "rally": "N027"},
+  "DOOR":{"weight": 55.0, "stops": ["N019", "N139"], "rally": "N019"},
+  "WINDOW":{"weight": 30.0, "stops": ["N105", "N315"], "rally": "N105"},
+  "LOWER":{"weight": 15.0, "stops": ["N154", "N050", "N270"], "rally": "N270"},
+  "LONG":{"weight": 60.0, "stops": ["N058", "N061"]},
+  "SHORT":{"weight": 40.0, "stops": ["N038", "N257"]},
+  "UPPER":{"weight": 65.0, "stops": ["N008", "N270"]},
+  "MID_DOOR":{"weight": 20.0, "stops": ["N046", "N212", "N019", "N139"]}
+}

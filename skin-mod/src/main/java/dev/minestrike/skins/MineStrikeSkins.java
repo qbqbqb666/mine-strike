@@ -91,7 +91,17 @@ public final class MineStrikeSkins {
         return map != null && map.isStart;
     }
 
+    static Map<String,String> randomChoices() {
+        var selected = new HashMap<String,String>();
+        for (var group : catalog.groups) {
+            var ids = group.skins.stream().map(s -> s.id).filter(id -> !MusicBoxes.NONE.equals(id) && available(group,id)).toList();
+            if (!ids.isEmpty()) selected.put(group.key,ids.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(ids.size())));
+        }
+        return Map.copyOf(selected);
+    }
+
     public static Map<String, String> choices(CSGameMap map, UUID uuid) {
+        for (var bot : MatchSeats.bots()) if (bot.id().equals(uuid)) return bot.choices();
         Map<UUID, Map<String, String>> game = matches.get(map);
         if (game != null && map.isStart) return game.computeIfAbsent(uuid, key -> Map.copyOf(store.load(key)));
         return store.load(uuid);
@@ -99,7 +109,7 @@ public final class MineStrikeSkins {
 
     public static void begin(CSGameMap map) {
         Map<UUID, Map<String, String>> game = new HashMap<>();
-        for (UUID uuid : map.getMapTeams().getJoinedUUID()) game.put(uuid, Map.copyOf(store.load(uuid)));
+        for (UUID uuid : map.getMapTeams().getJoinedUUID()) game.put(uuid, Map.copyOf(choices(map,uuid)));
         matches.put(map, game);
     }
 
@@ -128,6 +138,7 @@ public final class MineStrikeSkins {
                 }
             }
             store.save(player.m_20148_(), choices);
+            MatchSeats.changed(player.m_20148_());
             MusicBoxes.apply(player.m_20148_(), choices);
             CSGameMap map = map(player);
             if (map != null) map.getShop(player).ifPresent(shop -> {
@@ -145,7 +156,7 @@ public final class MineStrikeSkins {
     public void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             if (store != null) MusicBoxes.apply(player.m_20148_(), store.load(player.m_20148_()));
-            reply(player, "选择后点击确认保存。", true);
+            reply(player, "选择后点击确认保存。", false);
         }
     }
 
@@ -153,7 +164,7 @@ public final class MineStrikeSkins {
     public void join(CSGamePlayerJoinEvent event) {
         if (event.getPlayer() instanceof ServerPlayer player) {
             if (event.getMap().isStart) choices(event.getMap(), player.m_20148_());
-            reply(player, event.getMap().isStart ? "本局外观已锁定。" : "选择后点击确认保存。", !event.getMap().isStart);
+            reply(player, event.getMap().isStart ? "本局外观已锁定。" : "选择后点击确认保存。", false);
         }
     }
 
@@ -262,7 +273,7 @@ public final class MineStrikeSkins {
     public static void updateMatchClients(CSGameMap map) {
         if (!map.isStart) { end(map); return; }
         for (var data : map.getMapTeams().getJoinedPlayers()) {
-            data.getPlayer().ifPresent(player -> reply(player, "比赛已开始，本局外观已锁定。", false));
+            data.getPlayer().filter(p -> !(p instanceof net.minecraftforge.common.util.FakePlayer)).ifPresent(player -> reply(player, "比赛已开始，本局外观已锁定。", false));
         }
     }
 }

@@ -8,9 +8,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = BaseTeam.class, remap = false)
 public abstract class BaseTeamMixin {
-    @Inject(method = {"getPlayerLimit", "getRemainingLimit"}, at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "getPlayerLimit", at = @At("HEAD"), cancellable = true, remap = false)
     private void lobbyCapacity(CallbackInfoReturnable<Integer> ci) {
-        if (MatchLobby.currentTeam((BaseTeam) (Object) this)) ci.setReturnValue(Integer.MAX_VALUE);
+        if (MatchLobby.currentTeam((BaseTeam) (Object) this)) ci.setReturnValue(5);
+    }
+
+    @Inject(method = "getRemainingLimit", at = @At("HEAD"), cancellable = true, remap = false)
+    private void lobbyRemaining(CallbackInfoReturnable<Integer> ci) {
+        BaseTeam team = (BaseTeam) (Object) this;
+        if (MatchLobby.currentTeam(team)) ci.setReturnValue(Math.max(0, 5 - team.getPlayerCount()));
     }
 
     @Inject(method = "randomSpawnPoints", at = @At("HEAD"), cancellable = true, remap = false)

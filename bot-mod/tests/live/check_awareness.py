@@ -11,13 +11,13 @@ def steps(quiet=False,wall=False):
     ai('on')
     guard=ai('order 1 guard S')
     run('side ct')
-    add('visitor',96.5,18,66.5)
-    run('host 98 18 69.5')
+    add('visitor',94.5 if wall else 96.5,18,66.5)
+    run('host 96 18 69.5' if wall else 'host 98 18 69.5')
     run('face -90 0')
     if quiet:run('crouch')
     if wall:run('wall on 103 66')
     run('side t')
-    initial=run('walk 0 1 16')
+    initial=run('walk 0 1 8' if wall else 'walk 0 1 16')
     samples=[]
     while True:
         s=run('state')

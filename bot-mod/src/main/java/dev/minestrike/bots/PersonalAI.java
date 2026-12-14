@@ -30,32 +30,41 @@ public final class PersonalAI {
     boolean enabled;
     DustRoute dust;
     PersonalPlan personal;
-    DemoRules.Difficulty difficulty;
-    private final Random perception=new Random();
-    private record Notice(long ready,long last,boolean urgent){}
-    private final Map<Integer,Notice> noticed=new HashMap<>();
-    private Vec3 soundDirection,glanceTarget,pendingLook;
+    Difficulty difficulty;
+    Difficulty.Aim aim;
+    private Vec3 shotAim;
+    final Random perception=new Random();
+    private final Random movement=new Random();
+    private long nextMovement;
+    final BotVision vision;
+    private Vec3 soundDirection,glanceTarget,priorLook;
     private long soundAt=-1000,soundReady,nextGlance,glanceUntil,nextShift,shiftUntil,nextHelp;
+    private long soundUntil,shareAt,logAt,pauseUntil,nextPause;
+    private String soundKind="";
+    private boolean responded;
     private boolean assisting;
-    private DemoRules.Difficulty skill(){return difficulty==null?DemoRules.Difficulty.NORMAL:difficulty;}
-    private boolean inContact(){return pendingLook!=null||contact>=0||hitDirection!=null||now()-hurtAt<8||now()<focusUntil;}
+    private Difficulty skill(){return difficulty==null?Difficulty.NORMAL:difficulty;}
+    private boolean inContact(){return vision.pendingLook!=null||contact>=0||hitDirection!=null||now()-hurtAt<8||now()<focusUntil;}
     boolean busy(){return inContact()||actions.planting()>0||actions.defusing();}
     boolean canHelp(){
         return enabled&&!busy()&&!assisting&&now()>=nextHelp&&mail.order!=null&&mail.order.goal()==Goal.GUARD
             &&!carry()&&!actions.preparing()&&watch!=null;
     }
-    private long lastReport=-1000,nextGroupScan;
+    private long lastReport=-1000;
     private LivingEntity reportedEnemy;
     private Vec3 resolve(String key){
         if(dust!=null&&dust.map.points.containsKey(key))return dust.map.points.get(key);
         return point(key);
     }
-    private boolean dirty,autoPlantBlocked,awaitingPlant,awaitingDefuse,detouring;
-    private long seenAt=-1000,hurtAt=-1000,focusUntil,nextReload,nextPickup,preparedAt,request,evadeUntil;
-    private boolean handingOff;
+    boolean dirty,autoPlantBlocked,awaitingPlant,awaitingDefuse,detouring;
+    long seenAt=-1000,hurtAt=-1000,focusUntil,nextReload,nextPickup,preparedAt,request,evadeUntil;
+    private boolean handingOff,refillingPrimary;
+    private UtilityPlan.Choice pending;
+    private Vec3 pendingAim;
+    private long nextUtility;
     private long handoffAt;
     private long routeRequest;
-    private int misses,contact=-1,focusId=-1;
+    int misses,contact=-1,focusId=-1;
     private LivingEntity sensed;
     private Vec3 lastSeen,reportedAt,routeTarget,lastAim;
     private int blockedTicks,stalledTicks;
@@ -64,7 +73,7 @@ public final class PersonalAI {
     private float contactHealth;
     private Order resuming;
     private boolean changingAngle;
-    private Vec3 hitDirection;
+    Vec3 hitDirection;
     private long turnAt,listenUntil;
     DustWatch.Station watch;
     private String behavior="off",lastReceipt="",dropReport="";
@@ -81,6 +90,7 @@ public final class PersonalAI {
         mail=new PersonalOrders(player.room.epoch(),bot.team(),bot.m_20148_(),
             r->net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(new ReportEvent(r,reportedEnemy==null?bot.m_20182_():reportedEnemy.m_20182_(),reportedEnemy==null?-1:reportedEnemy.m_19879_())));
         shop=new PersonalShop(player,mail);
+        vision=new BotVision(bot,this);
     }
     static Vec3 point(String name){
         var p=RouteGraph.POINTS.stream().filter(n->n.name().equalsIgnoreCase(name)).findFirst()
@@ -91,11 +101,11 @@ public final class PersonalAI {
         var id=ForgeRegistries.ITEMS.getKey(stack.m_41720_());
         return id==null?"":id.m_135815_();
     }
-    private long now(){return bot.m_9236_().m_46467_();}
+    long now(){return bot.m_9236_().m_46467_();}
     PersonalShop.BuyCosts buyCosts(){return shop.buyCosts();}
     boolean hasSniper(){return slot(s->Set.of("big","sniper").contains(PersonalShop.group(s)))>=0;}
     String status(){return (enabled?"on ":"off ")+behavior+" v"+mail.version+" "+lastReceipt;}
-    private void report(String kind,String detail){
+    void report(String kind,String detail){
         mail.report(now(),kind,detail);lastReceipt=kind+" "+detail;
         BotMod.LOG.info("[bot-ai] {} {} {} v{} {} {}",bot.m_20148_(),now(),behavior,mail.version,kind,detail);
     }
@@ -103,6 +113,7 @@ public final class PersonalAI {
         if(!value.equals(behavior)){String previous=behavior;behavior=value;report("state",previous+" -> "+value);}
     }
     private void resetMotion(){
+        cancelUtility();
         if(dust!=null)dust.cancel();
         clearStall();
         changingAngle=false;detour=null;actions.stopMove();routeTarget=null;detouring=false;bot.shooting=false;
@@ -114,10 +125,12 @@ public final class PersonalAI {
         settleObjective();resetMotion();mail.finish(now(),"cancelled",reason);enabled=false;dust=null;personal=null;
         mail.budget="";shop.expire();contact=focusId=-1;focusUntil=0;sensed=null;seenAt=hurtAt=mail.intelAt=mail.utilityAt=-1000;
         mail.objectiveAt=-1000;handingOff=false;lastSeen=reportedAt=null;awaitingPlant=awaitingDefuse=false;autoPlantBlocked=false;dropReport="";
+        soundUntil=shareAt=logAt=pauseUntil=nextPause=0;soundKind="";
         soundAt=mail.assistAt=-1000;mail.assistUntil=-1;assisting=false;
-        nextGlance=glanceUntil=nextShift=shiftUntil=nextHelp=0;glanceTarget=soundDirection=pendingLook=null;
-        noticed.clear();hitDirection=null;watch=null;turnAt=listenUntil=0;
-        blockedTicks=0;nextAngle=0;lastAim=null;
+        nextGlance=glanceUntil=nextShift=shiftUntil=nextHelp=0;glanceTarget=soundDirection=priorLook=null;
+        vision.clear();hitDirection=null;watch=null;turnAt=listenUntil=0;
+        blockedTicks=0;nextMovement=nextAngle=nextUtility=0;lastAim=shotAim=null;
+        if(aim!=null)aim.clear();
         previousHealth=-1;evadeUntil=nextSearch=nextPickup=nextReload=0;state("off");
     }
     private void finish(String outcome,String reason){
@@ -136,6 +149,7 @@ public final class PersonalAI {
         settleObjective();
         if(!mail.receive(m,now()))return false;
         if(m.kind()==Kind.ASSIGN||m.kind()==Kind.CANCEL){
+            cancelUtility();priorLook=null;pauseUntil=0;
             autoPlantBlocked=m.kind()==Kind.CANCEL;awaitingPlant=awaitingDefuse=false;
             shiftUntil=nextShift=nextGlance=glanceUntil=0;assisting=false;
             if(!inContact()||m.order()!=null&&m.order().goal()==Goal.WITHDRAW)resetMotion();
@@ -201,24 +215,54 @@ public final class PersonalAI {
     }
     private static int nonnegative(String text){int n=Integer.parseInt(text);if(n<0)throw new IllegalArgumentException("数值应非负");return n;}
     private static int positive(String text){int n=nonnegative(text);if(n==0)throw new IllegalArgumentException("时限必须大于零");return n;}
-    private boolean participant(LivingEntity e){
+    boolean participant(LivingEntity e){
         if(e==bot||!e.m_6084_()||e instanceof ServerPlayer viewer&&DustDemo.watching(viewer))return false;
+        if(player.official()&&e instanceof ServerPlayer human)return !OfficialMatch.side(human).isEmpty();
         var session=e instanceof TestBot b&&b.player!=null?b.player.room:e instanceof ServerPlayer p?TestSessions.get(p):null;
         return session!=null&&mail.room.equals(session.epoch());
     }
-    void hear(LivingEntity actor,Vec3 origin){
+    boolean listening(long t){return t<soundUntil;}
+    void hear(LivingEntity actor,Vec3 origin,BotEvents.Sound kind){
+        if(!participant(actor))return;
         long t=now();
-        if(!participant(actor)||busy()||t-soundAt<5)return;
         Vec3 d=origin.m_82546_(bot.m_20182_());
-        double distance=Math.hypot(d.f_82479_,d.f_82481_);
-        double range=12+skill().ordinal()*2;
-        if(distance<.25||d.m_82557_(Vec3.f_82478_)>range*range)return;
-        if(!DustWatch.clear(bot,bot.m_146892_(),origin.m_82520_(0,.65,0))&&distance>range*.28)return;
-        double sector=Math.PI/(6+skill().ordinal()*2);
+        double distance=d.m_82553_();
+        double range=kind.range+skill().hearing.rangeBonus();
+        if(Math.hypot(d.f_82479_,d.f_82481_)<.25)return;
+        boolean wall=distance<=range&&!DustWatch.clear(bot,bot.m_146892_(),origin.m_82520_(0,.65,0));
+        if(wall)range*=kind==BotEvents.Sound.FIRE?.72:.54;
+        if(distance>range||t-soundAt<4&&kind!=BotEvents.Sound.FIRE&&!soundKind.equals("ALLY")){
+            if(t>=logAt){
+                BotMod.LOG.debug("[bot-sound] {} {} {} filter={} distance={} wall={}",bot.m_19879_(),t,kind,
+                    distance>range?"range":"repeat",distance,wall);
+                logAt=t+16;
+            }
+            return;
+        }
+        double sector=Math.PI/(wall?5:skill().hearing.sectors());
         double angle=Math.rint(Math.atan2(d.f_82481_,d.f_82479_)/sector)*sector;
-        if(t-soundAt>=18)soundReady=t+skill().orient(perception);
-        soundDirection=new Vec3(Math.cos(angle),0,Math.sin(angle));
+        Vec3 direction=new Vec3(Math.cos(angle),0,Math.sin(angle));
+        boolean fresh=!listening(t)||soundKind.equals("ALLY")||direction.m_82526_(soundDirection)<.65;
+        if(fresh){
+            if(!listening(t)&&!busy()&&watch==null&&behavior.equals("guard"))priorLook=bot.m_20252_(1);
+            soundReady=t+skill().orient(perception)+(wall?2:0);
+            responded=false;
+            BotMod.LOG.info("[bot-sound] {} {} {} distance={} wall={} busy={}",bot.m_19879_(),t,kind,Math.round(distance),wall,busy());
+        }
+        soundDirection=direction;soundKind=kind.name();
+        soundUntil=Math.max(soundUntil,t+kind.memory+skill().hearing.extraTicks()-(wall?5:0));
         soundAt=t;dirty=true;
+        if(personal!=null&&personal.round!=null&&t>=shareAt&&distance>6
+                &&(kind==BotEvents.Sound.FIRE||kind==BotEvents.Sound.INTERACT||kind==BotEvents.Sound.RUN)){
+            shareAt=t+44;
+            for(var mate:personal.others)if(bot.m_20280_(mate)<36&&mate.m_6084_()&&mate.brain.enabled)
+                mate.brain.hint(t,direction);
+        }
+    }
+    private void hint(long t,Vec3 direction){
+        if(listening(t)||t-seenAt<36||busy())return;
+        soundDirection=direction;soundKind="ALLY";soundAt=t;soundReady=t+6;
+        soundUntil=t+24;responded=false;dirty=true;
     }
     void hitFrom(LivingEntity other){
         if(!enabled||!participant(other)||bot.team().equals(TestSessions.team(other)))return;
@@ -235,7 +279,11 @@ public final class PersonalAI {
     private void lookout(long t){
         if(actions.preparing()||actions.planting()>0||actions.defusing())return;
         Vec3 eye=bot.m_146892_();
-        if(t-soundAt<18&&t>=soundReady&&soundAt>=seenAt&&soundAt>=mail.assistAt){
+        if(listening(t)&&t>=soundReady&&!busy()&&!assisting&&soundAt>=mail.assistAt){
+            if(!responded){
+                responded=true;
+                BotMod.LOG.info("[bot-sound] {} {} orient={} delay={} yaw={} pos={}",bot.m_19879_(),t,soundKind,t-soundAt,bot.m_146908_(),bot.m_20182_());
+            }
             actions.turn(eye.m_82549_(soundDirection),22);
             return;
         }
@@ -256,6 +304,13 @@ public final class PersonalAI {
                 actions.turn(report,18);
                 return;
             }
+        }
+        if(personal!=null&&personal.travel.waiting(t)){personal.travel.watchEntry(t);return;}
+        if(priorLook!=null&&t>=soundUntil){
+            if(t<soundUntil+14&&watch==null&&!moving&&behavior.equals("guard")){
+                actions.turn(eye.m_82549_(priorLook),18);return;
+            }
+            priorLook=null;
         }
         if(dust==null)return;
         boolean stationed=watch!=null&&behavior.equals("guard")&&!moving;
@@ -308,11 +363,14 @@ public final class PersonalAI {
         }
         lookout(t);return true;
     }
+    boolean adjusting(long t){return t<shiftUntil||assisting||actions.preparing();}
     void shift(long t){
+        boolean defending=watch!=null&&watch.job().role().equals("defend");
         if(t<nextShift||watch==null||busy()||assisting||!behavior.equals("guard")||actions.traveling()
-                ||t-seenAt<36||t-soundAt<18||t-mail.intelAt<25)return;
+                ||t-seenAt<36||listening(t)||!defending&&t-mail.intelAt<25)return;
         if(nextShift==0){nextShift=t+25+perception.nextInt(40);return;}
         nextShift=t+60+perception.nextInt(55);
+        if(defending&&perception.nextInt(100)>=55)return;
         Vec3 origin=resolve(watch.job().node());
         if(bot.m_20182_().m_82557_(origin)>1.2)return;
         Vec3 aim=resolve(watch.look()).m_82520_(0,1.62,0);
@@ -325,7 +383,7 @@ public final class PersonalAI {
             Vec3 to=resolve(key);
             if(!dust.map.zones.get(key).equals(dust.map.zones.get(watch.job().node()))||dust.map.excluded.contains(to)
                     ||to.m_82557_(origin)<2.25||Math.abs(to.f_82480_-origin.f_82480_)>.6
-                    ||saving&&!personal.safeStep(to)
+                    ||defending&&!personal.defense.contains(key)||saving&&!personal.survival.safeStep(to)
                     ||dust.allies.stream().anyMatch(p->p.m_82557_(to)<(saving?9:2.25))
                     ||!DustWatch.clear(bot,to.m_82520_(0,1.62,0),aim))continue;
             if(!actions.nearby(to,3.6))continue;
@@ -333,47 +391,21 @@ public final class PersonalAI {
         }
     }
     boolean helping(long t){return t<mail.assistUntil;}
-    private boolean visible(LivingEntity e){
-        if(!participant(e)||bot.m_20280_(e)>1600||!bot.m_142582_(e))return false;
-        var delta=e.m_146892_().m_82546_(bot.m_146892_()).m_82541_();
-        return bot.m_20252_(1).m_82526_(delta)>=0.25;
-    }
-    private boolean opponent(LivingEntity e){
-        if(bot.team().equals(TestSessions.team(e))||!visible(e))return false;
-        if(difficulty==null)return true;
-        long t=now();
-        int id=e.m_19879_();
-        boolean urgent=hitDirection!=null||bot.m_20280_(e)<=36||t<focusUntil&&id==focusId;
-        Notice n=noticed.get(id);
-        long ready=n==null||t-n.last>6?t+difficulty.reaction(perception):n.ready;
-        if(urgent&&(n==null||!n.urgent||t-n.last>6)){
-            long start=hitDirection==null?t:Math.max(t-6,hurtAt);
-            ready=Math.min(ready,start+difficulty.urgent(perception));
-        }
-        if(t<ready&&urgent&&hitDirection==null&&pendingLook==null)pendingLook=e.m_146892_();
-        noticed.put(id,new Notice(ready,t,urgent));
-        return t>=ready;
-    }
-    private void sighting(LivingEntity enemy){
+    void flash(Vec3 center){vision.flash(center,now());}
+    void sighting(LivingEntity enemy){
         reportedEnemy=enemy;
         try{report("sighted",enemy.m_19879_()+" "+enemy.m_20182_());}
         finally{reportedEnemy=null;}
     }
-    private LivingEntity scan(){
-        if(dust!=null&&now()>=nextGroupScan){
-            nextGroupScan=now()+4;
-            var visible=bot.m_9236_().m_6443_(LivingEntity.class,bot.m_20191_().m_82400_(40),this::opponent);
-            var selected=visible.contains(sensed)?sensed:visible.stream().min(Comparator.comparingDouble(bot::m_20280_)).orElse(null);
-            for(var e:visible)if(e!=selected)sighting(e);
-            return selected;
-        }
-        if(sensed!=null&&opponent(sensed))return sensed;
-        return bot.m_9236_().m_6443_(LivingEntity.class,bot.m_20191_().m_82400_(40),this::opponent)
-            .stream().min(Comparator.comparingDouble(bot::m_20280_)).orElse(null);
-    }
     private boolean ally(LivingEntity e){return participant(e)&&bot.team().equals(TestSessions.team(e));}
     private boolean clearAim(Vec3 from,Vec3 to){
-        return DustWatch.clear(bot,from,to)&&bot.m_9236_().m_6443_(LivingEntity.class,new AABB(from,to).m_82400_(.5),
+        return DustWatch.clear(bot,from,to)&&freeOfAllies(from,to);
+    }
+    Vec3 shotPoint(LivingEntity target){
+        return enabled&&aim!=null&&target==sensed?shotAim:TestBot.aimPoint(target);
+    }
+    private boolean freeOfAllies(Vec3 from,Vec3 to){
+        return bot.m_9236_().m_6443_(LivingEntity.class,new AABB(from,to).m_82400_(.5),
             e->ally(e)&&e.m_20191_().m_82400_(.12).m_82371_(from,to).isPresent()).isEmpty();
     }
     private void changeAngle(long t,boolean stalled){
@@ -425,7 +457,26 @@ public final class PersonalAI {
             TimelessAPI.getCommonGunIndex(g.getGunId(s)).map(i->i.getGunData().getBolt()!=Bolt.OPEN_BOLT).orElse(false));
     }
     private int usable(){return loaded(player.m_21205_())?player.m_150109_().f_35977_:slot(PersonalAI::loaded);}
-    private void arm(){int i=usable();if(i>=0)actions.select(i);}
+    private void arm(){
+        if(refillingPrimary)return;
+        int i=usable();if(i>=0)actions.select(i);
+    }
+    private boolean refillEmptyPrimary(long t){
+        if(actions.preparing()||actions.knifePending())return false;
+        var inv=player.m_150109_();
+        var primary=inv.m_8020_(0);
+        if(!(primary.m_41720_() instanceof IGun gun))return false;
+        var op=IGunOperator.fromLivingEntity(bot);
+        if(inv.f_35977_==0&&op.getSynReloadState().getStateType().isReloading())return true;
+        if(loaded(primary)||gun.getDummyAmmoAmount(primary)<=0)return false;
+        if(inv.f_35977_!=0){
+            actions.select(0);
+            nextReload=t+1;
+        }else if(t>=nextReload&&op.getSynDrawCoolDown()<=0){
+            op.reload();nextReload=t+12;
+        }
+        return true;
+    }
     private void reload(){
         int i=slot(s->s.m_41720_() instanceof IGun g&&g.getDummyAmmoAmount(s)>0);
         if(i<0)return;
@@ -472,12 +523,15 @@ public final class PersonalAI {
                 if(hitDirection==null&&participant(sensed)&&!bot.team().equals(TestSessions.team(sensed))){
                     focusId=contact;focusUntil=now()+40;
                 }
+                actions.stopCombatStep();
                 report("lost",contact+" "+lastSeen);dirty=true;
             }
-            sensed=null;contact=-1;bot.shooting=false;actions.tracked=null;return;
+            if(aim!=null)aim.clear();
+            shotAim=null;sensed=null;contact=-1;bot.shooting=false;actions.tracked=null;return;
         }
-        sensed=enemy;focusUntil=0;
-        hitDirection=null;soundAt=-1000;shiftUntil=glanceUntil=0;seenAt=now();lastSeen=enemy.m_20182_();lastAim=TestBot.aimPoint(enemy);
+        sensed=enemy;focusUntil=0;priorLook=null;
+        hitDirection=null;shiftUntil=glanceUntil=0;seenAt=now();lastSeen=enemy.m_20182_();lastAim=TestBot.aimPoint(enemy);
+        if(aim!=null)shotAim=aim.sample(difficulty,seenAt,enemy.m_19879_(),bot.m_146892_(),lastSeen,enemy.m_20206_());
         if(contact!=enemy.m_19879_()||reportedAt==null||reportedAt.m_82557_(lastSeen)>9||dust!=null&&now()-lastReport>=20){
             lastReport=now();
             sighting(enemy);reportedAt=lastSeen;
@@ -530,11 +584,31 @@ public final class PersonalAI {
         if(actions.planting()==0&&!actions.defusing())task(order);
         return true;
     }
+    private void moveInContact(long t){
+        if(t<nextMovement||t<evadeUntil||!bot.m_20096_())return;
+        var choice=skill().movement(movement.nextInt(100));
+        nextMovement=t+skill().movementTicks(movement);
+        actions.stopMove();
+        if(choice==Difficulty.Movement.STAND)return;
+        Vec3 here=bot.m_20182_(),delta=lastSeen.m_82546_(here);
+        boolean jump=choice==Difficulty.Movement.JUMP;
+        double heading=Math.atan2(delta.f_82481_,delta.f_82479_);
+        if(choice!=Difficulty.Movement.RUN)heading+=Math.PI/2;
+        if(movement.nextBoolean())heading+=Math.PI;
+        Vec3 direction=new Vec3(Math.cos(heading),0,Math.sin(heading));
+        for(double length:jump?new double[]{3.2,-3.2}:new double[]{3.2,-3.2,2,-2}){
+            Vec3 offset=direction.m_82490_(length),to=here.m_82549_(offset);
+            if(to.m_82557_(lastSeen)<2.25||dust!=null&&(dust.map.excluded.contains(resolve(dust.map.cell(to)))
+                    ||dust.allies.stream().anyMatch(a->a.m_82557_(to)<1.44)))continue;
+            if(clearAim(to.m_82520_(0,1.62,0),lastAim)&&actions.combatStep(to,jump))return;
+        }
+    }
     private void encounter(LivingEntity enemy,boolean first){
         detour=null;
         boolean exposed=!loaded(player.m_21205_())||actions.preparing()||actions.planting()>0||actions.defusing();
         boolean blocked=enemy!=null&&!clearAim(bot.m_146892_(),lastAim);
-        if(blocked&&blockedTicks==0&&!changingAngle)actions.stopMove();
+        if(blocked&&!changingAngle&&blockedTicks==0)actions.stopMove();
+        else if(blocked)actions.stopCombatStep();
         blockedTicks=blocked?Math.min(8,blockedTicks+1):Math.max(0,blockedTicks-1);
         boolean resumed=enemy!=null&&!blocked&&changingAngle;
         if(!blocked&&changingAngle&&(now()>=angleUntil||!actions.traveling())){
@@ -552,7 +626,10 @@ public final class PersonalAI {
         if((first&&!blocked&&!resumed)||exposed){
             if(!actions.knifePending())actions.cancelUse();
             if(first||now()>=evadeUntil){
-                if(enemy==null&&hitDirection!=null){
+                if(enemy!=null&&!exposed&&now()-hurtAt>=8){
+                    if(dust!=null)dust.cancel();
+                    actions.stopMove();routeTarget=null;detouring=false;
+                }else if(enemy==null&&hitDirection!=null){
                     if(dust!=null)dust.cancel();
                     double x=hitDirection.f_82481_*1.6,z=-hitDirection.f_82479_*1.6;
                     Vec3 here=bot.m_20182_();
@@ -582,13 +659,14 @@ public final class PersonalAI {
         if(enemy!=null)actions.looking=true;
         boolean stalled=stalledTicks>=32;
         if(enemy!=null&&(blocked&&blockedTicks>=8||stalled))changeAngle(now(),stalled);
-        bot.shooting=enemy!=null&&!blocked;
+        bot.shooting=enemy!=null&&!blocked&&(aim==null||freeOfAllies(bot.m_146892_(),shotAim));
+        if(bot.shooting&&!exposed&&!stalled&&!resumed&&!changingAngle)moveInContact(now());
         actions.single=bot.shooting&&((IGun)player.m_21205_().m_41720_()).getFireMode(player.m_21205_())!=com.tacz.guns.api.item.gun.FireMode.AUTO;
         state(enemy==null?"evade":bot.shooting?"engage":"hold-fire");
     }
     private boolean arrive(Vec3 target,double tolerance){
         if(dust!=null){
-            boolean direct=mail.order!=null&&mail.order.goal()==Goal.WITHDRAW||personal!=null&&personal.directDefuse();
+            boolean direct=mail.order!=null&&mail.order.goal()==Goal.WITHDRAW||personal!=null&&personal.objective.directDefuse();
             var result=dust.travel(target,tolerance,now(),direct);
             if(result==DustRoute.Result.FAILED)finish("failed","route blocked "+target);
             return result==DustRoute.Result.ARRIVED;
@@ -669,6 +747,80 @@ public final class PersonalAI {
             case DENY->bot.team().equals("ct")?"incendiary":"molotov";case FEINT->"decoy";default->"";
         };
     }
+    private Vec3 markedAim(Vec3 target,boolean flash){
+        Vec3 eye=bot.m_146892_();
+        for(int height:UtilityPlan.heights(flash,eye.m_82557_(target))){
+            Vec3 aim=target.m_82520_(0,height,0);
+            if(DustWatch.clear(bot,eye,aim)&&DustWatch.clear(bot,target.m_82520_(0,.5,0),aim))return aim;
+        }
+        return null;
+    }
+    private boolean utilityClear(Vec3 target,Vec3 aim){
+        boolean friendly=!bot.m_9236_().m_6443_(LivingEntity.class,new AABB(target,target).m_82400_(4),this::ally).isEmpty();
+        Vec3 eye=bot.m_146892_();
+        boolean blocked=bot.m_9236_().m_45547_(new ClipContext(eye,aim,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,bot))
+            .m_6662_()!=HitResult.Type.MISS;
+        boolean allyInPath=!bot.m_9236_().m_6443_(LivingEntity.class,new AABB(eye,aim).m_82400_(.4),
+            e->ally(e)&&e.m_20191_().m_82400_(.25).m_82371_(eye,aim).isPresent()).isEmpty();
+        return !friendly&&!blocked&&!allyInPath&&eye.m_82557_(aim)>=36;
+    }
+    String pendingUtility(){return pending==null?null:pending.key();}
+    private void cancelUtility(){
+        if(pending==null)return;
+        report("utility-cancel",pending.item()+"@"+pending.key());
+        pending=null;
+        if(actions.preparing())actions.cancelUse();
+        arm();dirty=true;nextUtility=now()+24;
+    }
+    private boolean prepareUtility(long t){
+        if(personal==null||dust==null||t<vision.blindUntil||t<nextUtility||actions.preparing()||!bot.m_20096_()
+                ||IGunOperator.fromLivingEntity(bot).getSynReloadState().getStateType().isReloading())return false;
+        nextUtility=t+8;
+        if(!personal.utility.allowed(t))return false;
+        Map<String,Integer> bag=new HashMap<>();
+        for(int i=0;i<9;i++){
+            var held=player.m_150109_().m_8020_(i);
+            if(!held.m_41619_())bag.putIfAbsent(itemId(held),i);
+        }
+        var mark=personal.utility.marked(t,bag.keySet());
+        if(mark!=null&&prepareChoice(t,bag,mark))return true;
+        var choice=personal.utility.decide(t,bag.keySet());
+        return choice!=null&&prepareChoice(t,bag,choice);
+    }
+    private boolean prepareChoice(long t,Map<String,Integer> bag,UtilityPlan.Choice choice){
+        String key=choice.key();
+        Vec3 target=resolve(key);
+        boolean flash=choice.item().equals("flashbang");
+        Vec3 aim=choice.mark()!=null||flash?markedAim(target,flash):target.m_82520_(0,1,0);
+        if(aim==null||personal.utility.covered(key,t)||!utilityClear(target,aim))return false;
+        int chosen=bag.get(choice.item());
+        var stack=player.m_150109_().m_8020_(chosen);
+        if(player.m_36335_().m_41519_(stack.m_41720_()))return false;
+        nextUtility=t+48;
+        if(!personal.utility.draw(choice,perception))return false;
+        actions.stopMove();
+        actions.select(chosen);actions.prime(aim);
+        pending=choice;pendingAim=aim;preparedAt=t;
+        report("utility-ready",choice.item()+"@"+key+(choice.mark()!=null?" marked":choice.report()!=null?" intel":" route"));
+        state("prepare-"+choice.item());
+        return true;
+    }
+    private boolean continueUtility(long t){
+        if(personal==null){cancelUtility();return false;}
+        var target=resolve(pending.key());
+        if(!actions.preparing()||t<vision.blindUntil||busy()||!vision.noticed.isEmpty()||t-soundAt<8||!personal.utility.allowed(t)
+                ||personal.utility.covered(pending.key(),t)||!utilityClear(target,pendingAim)||!personal.utility.current(pending,t)){
+            cancelUtility();return false;
+        }
+        if(t-preparedAt<6)return true;
+        boolean distantSmoke=pending.mark()!=null&&pending.item().equals("smokegrenade")&&bot.m_20182_().m_82557_(target)>256;
+        actions.toss(distantSmoke?"strong":"medium");
+        mail.utilityAt=t;mail.utilityNode=pending.item()+"@"+pending.key();
+        pending=null;
+        nextUtility=t+120;dirty=true;
+        report("thrown",mail.utilityNode);arm();state("resume");
+        return true;
+    }
     private void useUtility(Order order,Vec3 target,String item){
         boolean recent=now()-mail.intelAt<60&&mail.intelNode.equals(order.node())
             ||now()-seenAt<60&&lastSeen!=null&&lastSeen.m_82557_(target)<16;
@@ -676,14 +828,9 @@ public final class PersonalAI {
             case ENTRY->mail.readyVersion==order.version()&&now()-mail.readyAt<60;
             case CLEAR->recent;default->true;
         };
-        boolean friendly=!bot.m_9236_().m_6443_(LivingEntity.class,new AABB(target,target).m_82400_(4),this::ally).isEmpty();
         if(mail.utilityNode.equals(item+"@"+order.node())&&now()-mail.utilityAt<80){finish("complete","already covered");arm();return;}
-        Vec3 eye=bot.m_146892_(),aim=target.m_82520_(0,1.0,0);
-        boolean blocked=bot.m_9236_().m_45547_(new ClipContext(eye,aim,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,bot))
-            .m_6662_()!=HitResult.Type.MISS;
-        boolean allyInPath=!bot.m_9236_().m_6443_(LivingEntity.class,new AABB(eye,aim).m_82400_(.4),
-            e->ally(e)&&e.m_20191_().m_82400_(.25).m_82371_(eye,aim).isPresent()).isEmpty();
-        if(!ready||friendly||blocked||allyInPath||eye.m_82557_(aim)<36){
+        Vec3 aim=target.m_82520_(0,1.0,0);
+        if(!ready||!utilityClear(target,aim)){
             if(actions.preparing())actions.cancelUse();arm();state("hold-utility");return;
         }
         int grenade=slot(s->itemId(s).equals(item));
@@ -789,7 +936,7 @@ public final class PersonalAI {
             if(!slow&&pace!=Pace.RUSH&&dust.tempo!=Pace.NORMAL)pace=dust.tempo;
             if(o.deadline()-now()<360)pace=Pace.RUSH;
         }
-        if(pace==Pace.RUSH&&!alert&&distance>drawLead()){
+        if(!refillingPrimary&&pace==Pace.RUSH&&!alert&&distance>drawLead()){
             int knife=slot(s->s.m_41720_() instanceof IMeleeWeapon);if(knife>=0)actions.select(knife);
         }else arm();
         boolean quiet=pace==Pace.QUIET&&distance>1&&(slow||dust==null||distance<12)&&o.deadline()-now()>40;
@@ -806,7 +953,7 @@ public final class PersonalAI {
         switch(o.goal()){
             case PLANT,DEFUSE->{
                 if(dust!=null)pace(o,target);
-                if(personal!=null&&personal.approaching(now()))return;
+                if(personal!=null&&personal.travel.approaching(now()))return;
                 objective(o.goal(),o.deadline(),o.node());return;
             }
             case RECOVER->{
@@ -841,7 +988,7 @@ public final class PersonalAI {
         }
         if(dust==null&&(o.goal()==Goal.GUARD||o.goal()==Goal.ESCORT))arm();
         pace(o,target);
-        if(personal!=null&&personal.approaching(now()))return;
+        if(personal!=null&&personal.travel.approaching(now()))return;
         if(arrive(target,arrivalRadius(o))){
             arm();
             if(o.goal()==Goal.MOVE)finish("complete","arrived "+o.node());
@@ -866,37 +1013,45 @@ public final class PersonalAI {
             }
         }
     }
+    void waiting(TeamDispatch.Room room) {
+        long t=now();
+        if(personal==null)personal=new PersonalPlan(room,bot);
+        if(t>personal.side.buyUntil)return;
+        if(personal.economy.window!=personal.side.buyUntil)personal.tick(t);
+        shop.tick(t,"");
+    }
     void tick(){
         try{decide();}
         catch(IllegalArgumentException|IllegalStateException ex){
+            cancelUtility();
             // Native game actions can reject a cooldown, delayed pickup or an invalidated target.
             String detail=ex.getMessage()==null?"rejected":ex.getMessage();
             if(!lastReceipt.equals("rejected "+detail))report("rejected",detail);
         }
     }
     private void decide(){
+        refillingPrimary=false;
         settleObjective();
-        long t=now();boolean planning=dirty||dust!=null&&dust.climbing()||(bot.f_19797_+bot.m_19879_())%4==0;
+        long t=now();boolean planning=pending!=null||dirty||personal!=null&&personal.travel.coordinating(t)||dust!=null&&dust.climbing()||(bot.f_19797_+bot.m_19879_())%4==0;
         int oldContact=contact;float health=bot.m_21223_();
         if(previousHealth>=0&&health<previousHealth){hurtAt=t;planning=true;}
         previousHealth=health;
-        if(!noticed.isEmpty()){
-            noticed.values().removeIf(n->t-n.last>6);
-            if(sensed==null&&!noticed.isEmpty())planning=true;
-        }
-        if(hitDirection!=null||t-soundAt<18||focusUntil!=0)planning=true;
+        if(vision.pending(t)&&sensed==null)planning=true;
+        if(hitDirection!=null||listening(t)&&!responded||focusUntil!=0)planning=true;
         if(t>=focusUntil)focusUntil=0;
-        pendingLook=null;
-        var enemy=planning?scan():sensed!=null&&opponent(sensed)?sensed:null;
+        var enemy=vision.scan(t,sensed,planning);
         observe(enemy);
         var room=TeamDispatch.room(bot);
         if(room!=null){
             if(personal==null||personal.room!=room)personal=new PersonalPlan(room,bot);
             personal.tick(t);
+            personal.utility.updateVisit();
+            personal.travel.update(t);
         }
         Order order=mail.order;
         long deadline=order==null?Long.MAX_VALUE:order.deadline();
         if(order!=null&&deadline<=t){finish("failed","expired");return;}
+        if(pending!=null&&continueUtility(t))return;
         if(committed(deadline))return;
         if(order!=null&&order.goal()==Goal.WITHDRAW){
             Vec3 to=resolve(order.node());
@@ -910,22 +1065,31 @@ public final class PersonalAI {
             }
             if(actions.traveling())actions.stopMove();
         }
+        if(react(t,order,enemy,oldContact))return;
+        if(!planning&&!dirty){
+            if(actions.traveling()||order!=null&&order.goal()==Goal.GUARD&&behavior.equals("guard"))lookout(t);
+            return;
+        }
+        execute(t,order,oldContact);
+    }
+    private boolean react(long t,Order order,LivingEntity enemy,int oldContact){
         if(t>=listenUntil)hitDirection=null;
-        if(resumeTask(order,enemy,oldContact,t))return;
+        if(resumeTask(order,enemy,oldContact,t))return true;
         if(enemy!=null||hitDirection!=null||t-hurtAt<8){
             if(dust!=null&&dust.climbing()){dust.cancel();actions.stopMove();}
             if(assisting){assisting=false;mail.assistUntil=-1;}
-            shiftUntil=0;
+            shiftUntil=pauseUntil=0;
             encounter(enemy,oldContact!=contact||t==hurtAt||hitDirection!=null&&!behavior.equals("evade"));
             if(hitDirection!=null&&t>=turnAt)actions.turn(bot.m_146892_().m_82549_(hitDirection),26);
-            return;
+            return true;
         }
-        if(actions.planting()>0||actions.defusing())return;
-        if(pendingLook!=null&&!actions.preparing()){
+        if(actions.planting()>0||actions.defusing())return true;
+        if(vision.pendingLook!=null&&!actions.preparing()){
             if(focusUntil==0&&behavior.equals("contact-watch"))state("orient");
-            actions.turn(pendingLook,12);
-            return;
+            actions.turn(vision.pendingLook,12);
+            return true;
         }
+        refillingPrimary=(order==null||utility(order.goal()).isEmpty())&&refillEmptyPrimary(t);
         if(t<focusUntil){
             if(!behavior.equals("contact-watch")){
                 if(dust!=null)dust.cancel();
@@ -935,30 +1099,50 @@ public final class PersonalAI {
             }
             if(focusUntil-t<=10)changeAngle(t,false);
             actions.turn(lastSeen.m_82520_(0,1.5,0),18);
-            return;
+            return true;
         }
         blockedTicks=0;
         if(changingAngle&&actions.traveling()&&t-seenAt<60){
             actions.turn(lastSeen.m_82520_(0,1.5,0),18);
-            state("reposition");return;
+            state("reposition");return true;
         }
         if(changingAngle){actions.stopMove();changingAngle=false;dirty=true;}
-        if(order!=null&&order.goal()==Goal.WITHDRAW){arm();state("safe");return;}
-        if(dust!=null&&assist(t))return;
-        if(shiftUntil>t){lookout(t);return;}
-        if(shiftUntil!=0){shiftUntil=0;dirty=true;}
-        if(!planning&&!dirty){
-            if(actions.traveling()||order!=null&&order.goal()==Goal.GUARD&&behavior.equals("guard"))lookout(t);
-            return;
+        if(order!=null&&order.goal()==Goal.WITHDRAW){arm();state("safe");return true;}
+        if(personal!=null&&personal.travel.waiting(t)){
+            arm();state("rally");lookout(t);return true;
         }
+        if(dust!=null&&assist(t))return true;
+        if(listening(t)&&t>=soundReady&&!responded&&t>=nextPause&&!assisting&&actions.traveling()
+                &&order!=null&&(order.goal()==Goal.MOVE||order.goal()==Goal.GUARD)
+                &&(personal==null||personal.active()&&personal.job.role().equals("defend"))
+                &&(dust==null||!dust.climbing())&&soundDirection.m_82526_(bot.m_20252_(1))<-.3){
+            actions.stopMove();routeTarget=null;
+            if(dust!=null)dust.cancel();
+            pauseUntil=t+10;nextPause=t+80;
+        }
+        if(t<pauseUntil){lookout(t);return true;}
+        if(pauseUntil!=0){pauseUntil=0;dirty=true;}
+        if(shiftUntil>t){lookout(t);return true;}
+        if(shiftUntil!=0){shiftUntil=0;dirty=true;}
+        return false;
+    }
+    private void execute(long t,Order order,int oldContact){
         dirty=false;
         if(oldContact>=0){if(dust!=null)dust.cancel();actions.stopMove();routeTarget=null;detouring=false;}
         if(t>mail.budgetUntil&&!mail.budget.isEmpty()){mail.budget="";shop.expire();}
         equipment();
         String trade=shop.tick(t,order==null?"":utility(order.goal()));
-        if(trade.startsWith("buy")||trade.equals("refund")){report("transaction",trade);return;}
-        if(order!=null&&refill(order,t)){lookout(t);return;}
-        if(upgrade(t,order))return;
+        if(trade.startsWith("buy")||trade.equals("refund")){
+            if(dust!=null)dirty=true;
+            report("transaction",trade);return;
+        }
+        boolean priority=order!=null&&(order.goal()==Goal.RECOVER||order.goal()==Goal.DEFUSE||
+            personal!=null&&personal.travel.coordinating(t));
+        if(!priority&&!refillingPrimary){
+            if(order!=null&&vision.noticed.isEmpty()&&t-soundAt>=8&&prepareUtility(t))return;
+            if(order!=null&&refill(order,t)){lookout(t);return;}
+            if(upgrade(t,order))return;
+        }
         if(order!=null){
             task(order);
             if(actions.traveling())lookout(t);
@@ -966,6 +1150,7 @@ public final class PersonalAI {
         }
         if(dust==null&&carry()&&!autoPlantBlocked){objective(Goal.PLANT,Long.MAX_VALUE,"S");return;}
         if(dust==null&&loneDefuser()){objective(Goal.DEFUSE,Long.MAX_VALUE,PracticeBomb.current(player).plantedNode());return;}
+        if(refillingPrimary){lookout(t);return;}
         if(usable()<0){
             var drop=findDrop(PersonalAI::loaded);
             if(drop!=null){

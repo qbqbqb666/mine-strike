@@ -32,10 +32,13 @@ public final class MatchDamage {
     }
     public static void record(Player target,DamageSource source,float before,float maximum) {
         if(!(target instanceof ServerPlayer victim)||!(source.m_7639_() instanceof ServerPlayer attacker))return;
+        record(victim,attacker,before,victim.m_21223_(),maximum);
+    }
+    public static void record(ServerPlayer victim,ServerPlayer attacker,float before,float after,float maximum) {
         CSGameMap map=MineStrikeSkins.map(victim);
         if(map==null||!eligible(map.isStart&&((State)map).minestrike$combatLive(),MineStrikeSkins.map(attacker)==map,
                 team(map,attacker.m_20148_()),team(map,victim.m_20148_()),attacker==victim))return;
-        double amount=units(before,victim.m_21223_(),maximum);
+        double amount=units(before,after,maximum);
         if(amount>0 && totals.containsKey(map))totals.get(map).merge(attacker.m_20148_(),amount,Double::sum);
     }
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {

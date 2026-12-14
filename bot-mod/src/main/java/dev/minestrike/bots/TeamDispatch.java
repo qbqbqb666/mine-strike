@@ -20,6 +20,7 @@ public final class TeamDispatch {
         return switch(value.toUpperCase(Locale.ROOT)){case "A","S"->"S";case "B","W"->"W";default->throw new IllegalArgumentException("测试 A=S，B=W");};
     }
     private static boolean roomBomb(ItemStack stack,String epoch){
+        if(epoch.startsWith("official:"))return PracticeBomb.isBomb(stack);
         return PracticeBomb.isBomb(stack)&&stack.m_41783_()!=null&&epoch.equals(stack.m_41783_().m_128461_("MineStrikePracticeBomb"));
     }
     private static boolean carries(ServerPlayer player,String epoch){
@@ -42,6 +43,11 @@ public final class TeamDispatch {
         String epoch=TestSessions.get(p).epoch();
         var r=new Room(epoch,p.m_284548_());
         r.owners.add(p.m_20148_());rooms.put(epoch,r);return r;
+    }
+    static Room officialRoom(ServerLevel level){
+        var r=new Room("official:"+UUID.randomUUID(),level);
+        r.official=true;r.dust=new DustRound(r);
+        rooms.put(r.epoch,r);return r;
     }
     static void stopDemo(String epoch){rooms.remove(epoch);}
     static int command(ServerPlayer player,String input){
@@ -87,6 +93,7 @@ public final class TeamDispatch {
     static void tick(MinecraftServer server){
         if(rooms.isEmpty())return;
         rooms.values().removeIf(r->{
+            if(r.official)return false;
             for(UUID owner:List.copyOf(r.owners)){
                 var p=server.m_6846_().m_11259_(owner);
                 var state=p==null?null:TestSessions.get(p);
@@ -109,7 +116,14 @@ public final class TeamDispatch {
         if(msg.kind().equals("assist-request"))side.help=new Contact(msg.detail(),msg.tick(),msg.sender());
         if(msg.kind().equals("lost")&&side.help!=null&&side.help.observer().equals(msg.sender()))side.help=null;
         if(msg.kind().equals("thrown")){
-            Side team=r.side(msg.side());team.utility=msg.detail();team.utilityAt=msg.tick();
+            side.utility=msg.detail();side.utilityAt=msg.tick();
+            if(r.dust!=null){
+                String[] parts=msg.detail().split("@",2);
+                if(parts.length==2&&r.dust.map.zones.containsKey(parts[1])){
+                    String zone=UtilityPlan.area(r.dust.map,parts[1]);
+                    r.dust.squad(msg.side()).coveredUntil.merge(zone,msg.tick()+(parts[0].equals("smokegrenade")?180:80),Math::max);
+                }
+            }
         }
         if(msg.kind().equals("planted")||msg.kind().equals("defused"))r.device(PracticeBomb.current(r.epoch));
         if(msg.kind().equals("picked")&&msg.side().equals("t")&&carries(bot.player,r.epoch))r.held(bot);
@@ -131,7 +145,7 @@ public final class TeamDispatch {
         final Side t=new Side(),ct=new Side();
         String dropNode,installed,carrierNode;
         UUID lastCarrier;
-        boolean sawDevice,finished,defused;
+        boolean sawDevice,finished,defused,official;
         DustRound dust;
         DustDemo demo;
         String location(Vec3 pos){return dust==null?nearest(pos):dust.map.cell(pos);}
@@ -175,15 +189,22 @@ public final class TeamDispatch {
                 if(e instanceof TestBot b&&b.player!=null&&epoch.equals(b.player.room.epoch())){
                     if(dust!=null)dust.participant(b,b.team());
                     if(b.team().equals("t")&&carries(b.player,epoch))holder=b;
-                    if(!owners.contains(b.owner))continue;
+                    if(!official&&!owners.contains(b.owner))continue;
                     UUID id=b.m_20148_();alive.add(id);
                     if(seats.put(id,b)!=b)b.brain.command("ai on");
                 }else if(e instanceof ServerPlayer p){
+                    if(official){
+                        String team=OfficialMatch.side(p);
+                        if(!team.isEmpty())dust.participant(p,team);
+                        if(team.equals("t")&&carries(p,epoch))holder=p;
+                        continue;
+                    }
                     if(DustDemo.watching(p))continue;
                     var state=TestSessions.get(p);
                     if(dust!=null&&state!=null&&state.epoch().equals(epoch))dust.participant(p,state.team());
                     if(state!=null&&state.epoch().equals(epoch)&&state.team().equals("t")&&carries(p,epoch))holder=p;
                 }else{
+                    if(dust!=null)dust.observe(e);
                     var stack=e instanceof MatchDropEntity d?d.getItem():e instanceof ItemEntity d?d.m_32055_():ItemStack.f_41583_;
                     if(roomBomb(stack,epoch))loose=e;
                 }
@@ -196,7 +217,7 @@ public final class TeamDispatch {
             }
             var bomb=PracticeBomb.current(epoch);
             device(bomb);
-            if(!finished&&holder==null&&loose==null&&installed==null&&(bomb==null||!bomb.issued())){
+            if(!official&&!finished&&holder==null&&loose==null&&installed==null&&(bomb==null||!bomb.issued())){
                 var attackers=seats.values().stream().filter(b->b.brain.enabled&&b.team().equals("t")).toList();
                 if(!attackers.isEmpty()){
                     var initial=attackers.get(level.m_213780_().m_188503_(attackers.size()));

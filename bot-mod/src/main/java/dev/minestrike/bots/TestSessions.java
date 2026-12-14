@@ -22,7 +22,7 @@ public final class TestSessions {
         public PracticeShop shop() { return shops.computeIfAbsent(team, side -> PracticeShop.forTeam(map, side)); }
     }
     private static final Map<UUID,State> PLAYERS=new HashMap<>();
-    public static State get(ServerPlayer p) { return p instanceof BotPlayer bot ? (bot.attached?bot.room:null) : PLAYERS.get(p.m_20148_()); }
+    public static State get(ServerPlayer p) { return p instanceof BotPlayer bot ? (bot.attached&&!bot.official()?bot.room:null) : PLAYERS.get(p.m_20148_()); }
     public static boolean active(ServerPlayer p) { return get(p)!=null; }
     static boolean otherTester(ServerPlayer p,CSGameMap map){
         return PLAYERS.entrySet().stream().anyMatch(e->e.getValue().map()==map&&!e.getKey().equals(p.m_20148_()));
@@ -32,7 +32,7 @@ public final class TestSessions {
     public static CombatSettings settings(ServerPlayer p) { State s=get(p);return s==null?null:s.settings(); }
     public static String team(LivingEntity entity) {
         if(entity instanceof TestBot bot)return bot.team();
-        if(entity instanceof ServerPlayer p) { if(DustDemo.watching(p))return "";State s=get(p);return s==null?"":s.team(); }
+        if(entity instanceof ServerPlayer p) { if(DustDemo.watching(p))return "";State s=get(p);return s==null?OfficialMatch.side(p):s.team(); }
         return "";
     }
     public static void message(ServerPlayer p,String text) { p.m_213846_(Component.m_237113_(text)); }

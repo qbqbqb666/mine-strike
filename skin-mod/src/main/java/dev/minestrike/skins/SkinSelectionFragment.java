@@ -28,6 +28,9 @@ public final class SkinSelectionFragment extends Fragment {
     private LinearLayout skinPane, matchPane;
     private PixelTile skinTab, matchTab, roomInfo, teamT, teamCT, readyInfo, readyButton, endInfo, endButton, lobbyMessage;
     private ScrollView matchViewport;
+    private final PixelTile[] seats = new PixelTile[10], remove = new PixelTile[10], add = new PixelTile[2],
+            teams = new PixelTile[2], levels = new PixelTile[3];
+    private static final String[] LEVELS = {"easy","normal","hard"};
     private ImageView background;
     private View leftSpace, rightSpace;
     private final SkinCatalog catalog;
@@ -124,14 +127,27 @@ public final class SkinSelectionFragment extends Fragment {
         roomInfo = tile(context, "", null, false, matchViewport);
         matchPane.addView(roomInfo, new LinearLayout.LayoutParams(-1, panel.dp(30)));
         matchPane.addView(tile(context, "选择阵营", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
-        LinearLayout sides = row(context);
-        teamT = tile(context, "T 土匪", null, true, matchViewport);
-        teamCT = tile(context, "CT 反恐", null, true, matchViewport);
-        teamT.setOnClickListener(v -> lobbyAction("t"));
-        teamCT.setOnClickListener(v -> lobbyAction("ct"));
-        sides.addView(teamT, cell(sides, 42, 1)); sides.addView(teamCT, cell(sides, 42, 1));
-        matchPane.addView(sides, new LinearLayout.LayoutParams(-1, panel.dp(50)));
-        if (ExpandedShopClient.practiceTeam.isEmpty()) {
+        if (!ExpandedShopClient.practiceTeam.isEmpty()) {
+            LinearLayout sides = row(context);
+            teamT = tile(context, "T 土匪", null, true, matchViewport);
+            teamCT = tile(context, "CT 反恐", null, true, matchViewport);
+            teamT.setOnClickListener(v -> lobbyAction("t"));
+            teamCT.setOnClickListener(v -> lobbyAction("ct"));
+            sides.addView(teamT, cell(sides, 42, 1)); sides.addView(teamCT, cell(sides, 42, 1));
+            matchPane.addView(sides, new LinearLayout.LayoutParams(-1, panel.dp(50)));
+        } else {
+            teamRow(context, 0);
+            teamRow(context, 1);
+            LinearLayout choices = row(context);
+            choices.addView(tile(context,"人机难度",null,false,matchViewport),cell(choices,36,1));
+            String[] labels = {"简单","普通","困难"};
+            for (int i = 0; i < 3; i++) {
+                String level = LEVELS[i];
+                levels[i] = tile(context,labels[i],null,true,matchViewport);
+                levels[i].setOnClickListener(v -> lobbyAction("level:" + level));
+                choices.addView(levels[i],cell(choices,36,2));
+            }
+            matchPane.addView(choices, new LinearLayout.LayoutParams(-1, panel.dp(46)));
             matchPane.addView(tile(context, "游戏准备", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
             readyInfo = tile(context, "", null, false, matchViewport);
             matchPane.addView(readyInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
@@ -202,6 +218,40 @@ public final class SkinSelectionFragment extends Fragment {
         fitBackground(background.getWidth(), background.getHeight());
         if (match) lobbyAction("status");
     }
+    private void teamRow(Context context, int side) {
+        LinearLayout line = row(context);
+        teams[side] = tile(context,"",null,false,matchViewport);
+        teams[side].crest = side + 1;
+        line.addView(teams[side],new LinearLayout.LayoutParams(0,-1,1));
+        for (int i = side * 5; i < side * 5 + 5; i++) {
+            int slot = i;
+            FrameLayout box = new FrameLayout(context) {
+                @Override protected void onMeasure(int width, int height) {
+                    super.onMeasure(width, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(width),MeasureSpec.EXACTLY));
+                }
+            };
+            seats[i] = tile(context,"",null,true,matchViewport);
+            seats[i].seat = side + 1;
+            seats[i].setOnClickListener(v -> lobbyAction("seat:" + slot));
+            box.addView(seats[i],new FrameLayout.LayoutParams(-1,-1));
+            remove[i] = tile(context,"×",null,true,matchViewport);
+            remove[i].close = true;
+            remove[i].setVisibility(View.GONE);
+            remove[i].setOnClickListener(v -> lobbyAction("del:" + slot + ":" + remove[slot].number));
+            box.addView(remove[i],new FrameLayout.LayoutParams(box.dp(19),box.dp(19),Gravity.TOP | Gravity.RIGHT));
+            var params = new LinearLayout.LayoutParams(0,-2,1);
+            int margin = box.dp(3);
+            params.setMargins(margin,margin,margin,margin);
+            line.addView(box,params);
+        }
+        add[side] = tile(context,"增加人机",null,true,matchViewport);
+        add[side].setOnClickListener(v -> lobbyAction(side == 0 ? "add:t" : "add:ct"));
+        var params = new LinearLayout.LayoutParams(0,line.dp(36),1.25f);
+        params.gravity = Gravity.CENTER_VERTICAL;
+        params.setMargins(line.dp(4),0,line.dp(3),0);
+        line.addView(add[side],params);
+        matchPane.addView(line,new LinearLayout.LayoutParams(-1,-2));
+    }
     private void lobbyAction(String action) {
         Minecraft.m_91087_().execute(() -> SkinNetwork.CHANNEL.sendToServer(new SkinNetwork.LobbyAction(action)));
     }
@@ -220,14 +270,32 @@ public final class SkinSelectionFragment extends Fragment {
         boolean started = available && lobby.started();
         String team = lobby == null ? "" : lobby.team();
         roomInfo.label = available ? "当前比赛：" + lobby.map() + (started ? "  游戏中" : "  等待准备") : "当前存档没有 CS 比赛配置";
-        teamT.label = "T 土匪" + (available ? "  " + lobby.tCount() + " 人" : "");
-        teamCT.label = "CT 反恐" + (available ? "  " + lobby.ctCount() + " 人" : "");
-        teamT.chosen = team.equals("t"); teamCT.chosen = team.equals("ct");
-        teamT.setEnabled(available && !started); teamCT.setEnabled(available && !started);
+        boolean edit = available && lobby.editable();
+        var entries = new MatchSeats.Seat[10];
+        if (available) for (var entry : lobby.seats()) entries[entry.index()] = entry;
+        int[] counts = new int[2];
+        for (int i = 0; i < seats.length; i++) {
+            var entry = entries[i];
+            if (entry != null) counts[i / 5]++;
+            seats[i].label = entry == null ? "" : entry.name();
+            seats[i].agentPortrait = entry == null ? null : AgentSkins.portrait(entry.portrait());
+            seats[i].chosen = entry != null && entry.mine();
+            seats[i].setEnabled(edit && entry == null);
+            remove[i].number = entry == null ? 0 : entry.bot();
+            remove[i].setVisibility(edit && remove[i].number > 0 ? View.VISIBLE : View.GONE);
+        }
+        for (int i = 0; i < 2; i++) {
+            teams[i].label = (i == 0 ? "土匪 " : "反恐 ") + counts[i] + " / 5";
+            add[i].setEnabled(edit && lobby.botsEnabled() && counts[i] < 5);
+        }
+        for (int i = 0; i < levels.length; i++) {
+            levels[i].chosen = LEVELS[i].equals(available ? lobby.difficulty() : "normal");
+            levels[i].setEnabled(edit && lobby.botsEnabled());
+        }
         readyInfo.label = lobby == null ? "同步中" : "服务器人数：" + lobby.total() + (started ? "  比赛进行中" : "  已准备：" + lobby.readyCount());
         readyButton.label = started ? "比赛进行中" : lobby != null && lobby.ready() ? "取消准备" : "准备游戏";
         readyButton.chosen = lobby != null && lobby.ready();
-        readyButton.setEnabled(available && !started && (team.equals("t") || team.equals("ct")));
+        readyButton.setEnabled(edit && (team.equals("t") || team.equals("ct")));
         endInfo.label = !started ? "比赛开始后可发起结束" : "结束同意：" + lobby.endCount() + " / " + lobby.total();
         endButton.label = lobby != null && lobby.ending() ? "撤回结束同意" : lobby != null && lobby.endCount() > 0 ? "同意结束游戏" : "发起结束游戏";
         endButton.chosen = lobby != null && lobby.ending(); endButton.setEnabled(started);
@@ -327,7 +395,8 @@ public final class SkinSelectionFragment extends Fragment {
         private volatile ResourceLocation agentPortrait;
         private volatile boolean chosen;
         private boolean largeText;
-        private boolean framed;
+        private boolean framed, close;
+        private int seat, crest, number;
         private final boolean button;
         private final ScrollView clip;
         private int width;
@@ -371,6 +440,10 @@ public final class SkinSelectionFragment extends Fragment {
                 int edge = Math.max(1, Math.round(dp(2) / (float) guiScale));
                 if (button || framed) drawBlock(graphics, Math.round(w), Math.round(h), edge, pressed);
                 if (pressed) pose.m_252880_(0, edge, 0);
+                if (seat != 0 || crest != 0 || close) {
+                    drawSeat(graphics, Math.round(w), Math.round(h), edge);
+                    return;
+                }
                 ItemStack stack = item;
                 ResourceLocation portrait = agentPortrait;
                 if (portrait != null) {
@@ -430,6 +503,48 @@ public final class SkinSelectionFragment extends Fragment {
                 graphics.m_280246_(1, 1, 1, 1);
                 pose.m_85849_();
             }
+        }
+
+        private void caption(GuiGraphics g, String value, int w, int cy, float size, int color) {
+            var font = Minecraft.m_91087_().f_91062_;
+            var text = Component.m_237113_(value).m_6270_(Style.f_131099_.m_131150_(PIXEL_FONT));
+            int pixels = Math.max(1,font.m_92852_(text));
+            float scale = Math.min(size / 9, w * .91f / pixels);
+            var pose = g.m_280168_();
+            pose.m_85836_();
+            pose.m_85841_(scale,scale,1);
+            g.m_280614_(font,text,Math.round((w / scale - pixels) / 2),Math.round(cy / scale - 4),color,true);
+            g.m_280262_();
+            pose.m_85849_();
+        }
+        private void drawSeat(GuiGraphics g,int w,int h,int e) {
+            int x = w / 2, y = h / 2;
+            if (close) {
+                g.m_280509_(e,e,w-e,h-e,isHovered() ? 0xFFE34936 : 0xFF95382E);
+                caption(g,"×",w,y,h*.67f,0xFFFFFFFF);
+            } else if (crest != 0) {
+                int r = Math.min(w,h) / 4, c = crest == 1 ? 0xFF9C5926 : 0xFF345B7B;
+                g.m_280509_(x-r,y-r-e*3,x+r,y+r-e*3,c);
+                for (int i=1; i<=3; i++) g.m_280509_(x-r+i*r/4,y+r-e*3+(i-1)*e,x+r-i*r/4,y+r-e*3+i*e,c);
+                caption(g,crest == 1 ? "T" : "CT",w,y-e*3,r*1.1f,0xFFFFEDC2);
+                caption(g,label,w,h*5/6,h*.16f,0xFFFFFFFF);
+            } else {
+                int b = e*2;
+                g.m_280509_(b,b,w-b,h-b,chosen ? 0xCC758348 : seat == 1 ? 0x55754727 : 0x55294561);
+                ResourceLocation portrait = agentPortrait;
+                if (portrait == null) {
+                    int r = Math.max(2,w/7), c = isEnabled() && isHovered() ? 0xFFFFFF90 : 0xFFECE9DB;
+                    g.m_280509_(x-e,y-r,x+e,y+r,c);
+                    g.m_280509_(x-r,y-e,x+r,y+e,c);
+                } else {
+                    int iw = Math.max(1,w-b*2), ih = Math.max(1,h*3/4-b);
+                    g.m_280163_(portrait,b,b,iw*40/180,ih*35/127,iw,ih,iw*260/180,ih*540/127);
+                    g.m_280262_();
+                    g.m_280509_(b,b+ih,w-b,h-b,chosen ? 0xFF46522A : 0xDF25272A);
+                    caption(g,label,w,(h+ih)/2,h*.15f,chosen ? 0xFFFFFF96 : 0xFFFFFFFF);
+                }
+            }
+            g.m_280262_();
         }
 
         private void drawBlock(GuiGraphics g, int w, int h, int edge, boolean pressed) {

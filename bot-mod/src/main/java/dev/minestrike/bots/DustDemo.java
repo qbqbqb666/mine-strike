@@ -28,6 +28,7 @@ final class DustDemo {
     private static final class Slot {
         final String side;
         final int index;
+        final double talent=Math.random()*2-1;
         int money,factor;
         TestBot bot;
         final Map<Integer,ItemStack> kept=new HashMap<>();
@@ -145,6 +146,7 @@ final class DustDemo {
                 b.setup(host,ItemStack.f_41583_,side);
                 slot.bot=b;
                 b.brain.difficulty=difficulty;
+                b.brain.aim=new Difficulty.Aim(slot.talent,new Random());
                 b.m_6593_(Component.m_237113_(side.toUpperCase(Locale.ROOT)+" BOT "+slot.index));
                 b.m_7678_(p.f_82479_,p.f_82480_,p.f_82481_,side.equals("t")?-90:90,0);
                 b.player.syncPose();

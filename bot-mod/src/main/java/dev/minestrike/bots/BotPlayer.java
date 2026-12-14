@@ -14,9 +14,17 @@ import java.util.*;
 
 final class BotPlayer extends FakePlayer {
     boolean attached=true;
-    final TestBot body;
-    final TestSessions.State room;
-    final PracticeShop shop;
+    TestBot body;
+    TestSessions.State room;
+    com.phasetranscrystal.fpsmatch.core.shop.FPSMShop<ItemType> shop;
+    final dev.minestrike.skins.MatchSeats.Bot seat;
+    final double talent=Math.random()*2-1;
+
+    BotPlayer(ServerLevel level,dev.minestrike.skins.MatchSeats.Bot slot) {
+        super(level,new GameProfile(slot.id(),slot.name()));
+        seat=slot;
+    }
+    boolean official(){return seat!=null;}
 
     static UUID freeSeat(ServerPlayer owner) {
         ServerLevel level=owner.m_284548_();
@@ -28,11 +36,11 @@ final class BotPlayer extends FakePlayer {
     }
     BotPlayer(TestBot bot,ServerPlayer owner) {
         super(owner.m_284548_(),new GameProfile(bot.m_20148_(),"Bot"+bot.m_20148_().toString().substring(0,8)));
-        body=bot;
+        seat=null;body=bot;
         var host=TestSessions.get(owner);
         shop=PracticeShop.forTeam(host.map(),bot.team(),false);
         var shops=new HashMap<String,PracticeShop>();
-        shops.put(bot.team(),shop);
+        shops.put(bot.team(),(PracticeShop)shop);
         room=new TestSessions.State(host.map(),host.settings(),null,bot.team(),host.epoch(),shops);
         syncPose();
     }
@@ -45,6 +53,8 @@ final class BotPlayer extends FakePlayer {
         m_20260_(body.m_6144_());
     }
     String transaction(ItemType type,int index,ShopAction action) {
+        if(official()&&(room.map().isClosedShop()||room.map().getShopCloseTime()<=0))
+            throw new IllegalStateException("购买时间已结束");
         var data=shop.getPlayerShopData(this);
         var column=data.getShopSlotsByType(type);
         if(index<0||index>=column.size())throw new IllegalArgumentException("商品编号越界");

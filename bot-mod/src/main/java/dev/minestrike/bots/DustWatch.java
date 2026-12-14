@@ -64,6 +64,19 @@ final class DustWatch {
         return !clear(bot,low,low.m_82520_(x,0,z))||!clear(bot,low,low.m_82520_(-x,0,-z))
             ||!clear(bot,low,low.m_82549_(to.m_82546_(low).m_82541_().m_82490_(1.8)));
     }
+    boolean exposed(TestBot bot,String key,String from){
+        Vec3 eye=eyes(key);
+        String first=null;
+        for(var gate:gates.getOrDefault(map.zones.get(key),List.of())){
+            if(gate.entrance.equals(from)||gate.entrance.equals(first)||!visible(bot,eye,gate.outside))continue;
+            if(first!=null)return true;
+            first=gate.entrance;
+        }
+        return false;
+    }
+    boolean concealed(TestBot bot,String key){
+        return sheltered(bot,eyes(key),bot.m_146892_());
+    }
     static Set<String> approaches(String zone,boolean ct){
         if(ct)return switch(zone){
             case "aLong" -> Set.of("aGate");
@@ -106,12 +119,32 @@ final class DustWatch {
         }
         return inside!=null?inside:visible(bot,eye,g.inside)?g.inside:null;
     }
+    String defense(PersonalPlan seat,List<String> cells,Vec3 here){
+        String best=cells.get(0);
+        double score=Double.NEGATIVE_INFINITY;
+        for(String key:cells){
+            var point=map.points.get(key);
+            String zone=map.zones.get(key);
+            var preferred=approaches(zone,true);
+            double value=random.nextDouble()*6-.12*map.distance(here,point);
+            double view=0;
+            for(var g:gates.getOrDefault(zone,List.of())){
+                if(!preferred.isEmpty()&&!preferred.contains(g.entrance))continue;
+                if(clear(seat.bot,eyes(key),eyes(g.outside)))
+                    view=Math.max(view,8+Math.min(2,seat.intel.risk(g.entrance,seat.room.now()))*4);
+            }
+            if(value+view>score){score=value+view;best=key;}
+        }
+        return best;
+    }
     Station choose(Room room,PersonalPlan seat,Job job,String area,DustStrategy policy){
         String zone=map.zones.get(job.node());
         var options=gates.getOrDefault(zone,List.of());
         var relevant=job.role().equals("postplant")||job.role().equals("retake")
             ?Set.<String>of():approaches(zone,seat.ct);
         var preferred=options.stream().filter(g->relevant.isEmpty()||relevant.contains(g.entrance)).toList();
+        if(job.role().equals("push")||job.role().equals("defend"))
+            return chooseFrom(room,seat,job,List.of(job.node()),preferred,policy);
         var cells=map.areas.get(area);
         Station result=chooseFrom(room,seat,job,cells,preferred,policy);
         if(result==null&&!area.equals(zone)){

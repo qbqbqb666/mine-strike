@@ -48,20 +48,16 @@ final class DustMap {
     private static Vec3 xyz(JsonObject o){return new Vec3(o.get("x").getAsDouble(),o.get("y").getAsDouble(),o.get("z").getAsDouble());}
     private static Box box(JsonObject o){return new Box(xyz(o.getAsJsonArray("Position1")),xyz(o.getAsJsonArray("Position2")));}
     private static long column(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
-    private void area(String name,JsonObject o,boolean region){
+    private void area(String name,JsonObject o){
         List<String> cells=new ArrayList<>();
         for(var item:o.getAsJsonArray("spans")){
             JsonArray span=item.getAsJsonArray();
             int x=span.get(0).getAsInt();
             for(int z=span.get(2).getAsInt();z<=span.get(3).getAsInt();z++){
                 Vec3 p=new Vec3(x+.5,span.get(1).getAsDouble(),z+.5);
-                String key=keys.get(p);
-                if(region){
-                    if(!bounds.contains(p))throw new IllegalArgumentException("地面越界 "+p);
-                    key="D"+keys.size();keys.put(p,key);points.put(key,p);zones.put(key,name);
-                    columns.computeIfAbsent(column(x,z),k->new ArrayList<>()).add(key);
-                }
-                if(key==null)throw new IllegalArgumentException("默认区缺少地面 "+p);
+                if(!bounds.contains(p))throw new IllegalArgumentException("地面越界 "+p);
+                String key="D"+keys.size();keys.put(p,key);points.put(key,p);zones.put(key,name);
+                columns.computeIfAbsent(column(x,z),k->new ArrayList<>()).add(key);
                 if(!excluded.contains(p))cells.add(key);
             }
         }
@@ -71,9 +67,7 @@ final class DustMap {
     private DustMap(JsonObject root){
         bounds=box(root.getAsJsonObject("mapArea"));
         for(var item:root.getAsJsonObject("navigation").getAsJsonArray("excluded"))excluded.add(xyz(item.getAsJsonArray()));
-        root.getAsJsonObject("regions").entrySet().forEach(e->area(e.getKey(),e.getValue().getAsJsonObject(),true));
-        for(var group:root.getAsJsonObject("defaultAreas").entrySet())
-            group.getValue().getAsJsonObject().entrySet().forEach(e->area(e.getKey(),e.getValue().getAsJsonObject(),false));
+        root.getAsJsonObject("regions").entrySet().forEach(e->area(e.getKey(),e.getValue().getAsJsonObject()));
         for(var group:root.getAsJsonObject("spawnpoints").entrySet()){
             List<Vec3> positions=new ArrayList<>();
             for(var item:group.getValue().getAsJsonArray())positions.add(xyz(item.getAsJsonObject().getAsJsonArray("Position")).m_82520_(.5,0,.5));

@@ -5,7 +5,7 @@ from pathlib import Path
 room = Path(sys.argv[1]).resolve() / "requests"
 def run(cmd, expect=1):
     key=str(time.monotonic_ns())
-    deadline=time.monotonic()+100
+    deadline=time.monotonic()+(100 if room.is_dir() else 210)
     while not room.is_dir():
         if time.monotonic()>deadline: raise TimeoutError("World did not start")
         time.sleep(.1)

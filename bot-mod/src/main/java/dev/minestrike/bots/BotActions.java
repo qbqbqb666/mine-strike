@@ -37,7 +37,7 @@ final class BotActions {
     private MeleeAction knifeAction;
     private ItemStack knifeStack;
     private LivingEntity knifeTarget;
-    private boolean defusing;
+    private boolean defusing,combatStep;
     String last="就绪";
     BotActions(TestBot body,BotPlayer actor) {bot=body;p=actor;}
     private static void require(boolean ok,String reason){if(!ok)throw new IllegalArgumentException(reason);}
@@ -195,16 +195,35 @@ final class BotActions {
         destination=point;arriveBy=bot.f_19797_+200;
         routeReceipt=new RouteReceipt(request,RouteState.MOVING);return request;
     }
+    boolean combatStep(Vec3 point,boolean jump){
+        if(!inside(point))return false;
+        var offset=point.m_82546_(bot.m_20182_());
+        var level=bot.m_9236_();
+        for(int i=0;i<=6;i++){
+            var body=bot.m_20191_().m_82383_(offset.m_82490_(i/6.0));
+            if(!level.m_45756_(bot,body)||level.m_45756_(bot,body.m_82383_(new Vec3(0,-.12,0))))return false;
+            if(jump&&!level.m_45756_(bot,body.m_82383_(new Vec3(0,1.3,0))))return false;
+        }
+        if(!nearby(point,3.5))return false;
+        combatStep=true;
+        arriveBy=bot.f_19797_+18;
+        if(jump)bot.jumpNow();
+        return true;
+    }
+    void stopCombatStep(){if(combatStep)stopMove();}
+    private Vec3 localInput(double x,double z){
+        double yaw=Math.toRadians(bot.m_146908_());
+        return new Vec3(x*Math.cos(yaw)+z*Math.sin(yaw),0,z*Math.cos(yaw)-x*Math.sin(yaw));
+    }
     void stepTo(Vec3 point){
         Vec3 here=bot.m_20182_();
         turn(new Vec3(point.f_82479_,bot.m_146892_().f_82480_,point.f_82481_),28);
-        double yaw=Math.toRadians(bot.m_146908_());
         Vec3 v=bot.m_20184_();
         double lead=bot.m_20096_()?1:3;
         double x=point.f_82479_-here.f_82479_-v.f_82479_*lead;
         double z=point.f_82481_-here.f_82481_-v.f_82481_*lead;
         double power=Math.min(1.8,.68/Math.max(.01,Math.hypot(x,z)));
-        step=new Vec3(x*Math.cos(yaw)+z*Math.sin(yaw),0,z*Math.cos(yaw)-x*Math.sin(yaw)).m_82490_(power);
+        step=localInput(x,z).m_82490_(power);
         steps=2;
         if(point.f_82480_-here.f_82480_>.6&&bot.m_20096_()&&here.m_82557_(point)<3)bot.jumpNow();
     }
@@ -212,7 +231,7 @@ final class BotActions {
         if(destination!=null)routeReceipt=new RouteReceipt(routeReceipt.request(),RouteState.CANCELLED);
         if(bot.moving)bot.toggleMove();
         if(step!=null || destination!=null || bot.moving)braking=MatchMovement.RESPONSE_TICKS;
-        step=null;destination=null;steps=0;bot.m_21573_().m_26573_();bot.navigation="静止";
+        combatStep=false;step=null;destination=null;steps=0;bot.m_21573_().m_26573_();bot.navigation="静止";
     }
     void stopMoveIfManual(){if(step!=null||destination!=null)stopMove();}
     boolean traveling(){return destination!=null;}
@@ -220,6 +239,10 @@ final class BotActions {
         boolean following=bot.moving||destination!=null;
         if(step==null&&!following&&braking==0){motion.reset();return false;}
         Vec3 direction=step!=null?step:following?input.m_82541_():Vec3.f_82478_;
+        if(combatStep){
+            Vec3 delta=destination.m_82546_(bot.m_20182_());
+            direction=localInput(delta.f_82479_,delta.f_82481_).m_82541_();
+        }
         if(braking>0)braking--;
         // LivingEntity.aiStep damps the real player's movement input before travel.
         direction=direction.m_82490_(.98f*(bot.m_6144_()?.3:1));
@@ -348,8 +371,8 @@ final class BotActions {
         var r=PracticeBomb.room(p);
         switch(action) {
             case "take" -> {r.issue(p);return "已领取房间 C4";}
-            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在当前房间合法包区落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();return "安装中";}
-            case "defuse" -> {r.defuse(p);defusing=true;return "拆除中";}
+            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在当前房间合法包区落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();BotEvents.sound(bot,bot.m_20182_(),BotEvents.Sound.INTERACT);return "安装中";}
+            case "defuse" -> {r.defuse(p);defusing=true;BotEvents.sound(bot,bot.m_20182_(),BotEvents.Sound.INTERACT);return "拆除中";}
             case "cancel" -> {cancelUse();return "已取消";}
             default -> throw new IllegalArgumentException("take/plant/defuse/cancel");
         }

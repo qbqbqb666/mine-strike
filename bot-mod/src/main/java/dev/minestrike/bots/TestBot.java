@@ -16,6 +16,8 @@ import java.util.*;
 
 public final class TestBot extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> CT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135035_);
+    private static final EntityDataAccessor<String> AGENT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135030_);
+    String agent(){return f_19804_.m_135370_(AGENT);}
     public UUID owner;
     BotPlayer player;
     BotActions actions;
@@ -42,7 +44,7 @@ public final class TestBot extends PathfinderMob {
         return Mob.m_21552_().m_22268_(Attributes.f_22276_,20).m_22268_(Attributes.f_22279_,.25)
             .m_22268_(Attributes.f_22277_,64).m_22268_(Attributes.f_22281_,0);
     }
-    @Override protected void m_8097_() { super.m_8097_();f_19804_.m_135372_(CT,true); }
+    @Override protected void m_8097_() { super.m_8097_();f_19804_.m_135372_(CT,true);f_19804_.m_135372_(AGENT,""); }
     @Override protected void m_8099_() {} // No hidden wandering, retaliation, or original csmod goals.
     @Override public EntityDimensions m_6972_(Pose pose) {
         if(player!=null)return player.m_6972_(pose);
@@ -74,9 +76,28 @@ public final class TestBot extends PathfinderMob {
         m_6593_(net.minecraft.network.chat.Component.m_237113_(team().toUpperCase()+" BOT"));m_20340_(true);
         m_7678_(p.m_20185_(),p.m_20186_(),p.m_20189_(),p.m_146908_(),0);
     }
+    void bind(BotPlayer p,String side,Difficulty level) {
+        owner=p.m_20148_();m_20084_(owner);
+        player=p;p.body=this;
+        f_19804_.m_135381_(CT,side.equals("ct"));
+        f_19804_.m_135381_(AGENT,AgentSkins.chosen(side,p.seat.choices()));
+        combat=p.room.settings();
+        float max=combat==null?20:(float)combat.health();
+        for(LivingEntity actor:List.of(this,p)){
+            actor.m_21051_(Attributes.f_22276_).m_22100_(max);
+            actor.m_21153_(max);
+        }
+        for(EquipmentSlot slot:EquipmentSlot.values())m_21409_(slot,0);
+        m_6593_(net.minecraft.network.chat.Component.m_237113_(p.seat.name()));m_20340_(true);
+        actions=new BotActions(this,p);
+        brain=new PersonalAI(this,p,actions);
+        brain.difficulty=level;
+        brain.aim=new Difficulty.Aim(p.talent,new Random());
+    }
     @Override public boolean m_20086_(CompoundTag tag) { return false; }
     @Override public boolean m_6785_(double distance) { return false; }
     @Override protected void m_7625_(net.minecraft.world.damagesource.DamageSource source,boolean recentlyHit) {
+        if(player!=null&&player.official())return;
         boolean reportDrop=brain!=null&&brain.enabled&&brain.carry();
         if(brain!=null)brain.close("death");
         if(actions!=null)actions.deathDrops();
@@ -91,9 +112,14 @@ public final class TestBot extends PathfinderMob {
                 m_146922_(yaw);m_146926_(pitch);f_20885_=yaw;f_20883_=yaw;
             }
         }
-        var server=m_9236_().m_7654_();ServerPlayer p=owner==null?null:server.m_6846_().m_11259_(owner);
-        if(p==null||!TestSessions.active(p)||p.m_9236_()!=m_9236_()) { m_146870_();return; }
-        if(combat==null)combat=TestSessions.settings(p);
+        if(player!=null&&player.official()){
+            player.m_21153_(m_21223_());
+            if(!OfficialMatch.live(this))return;
+        }else{
+            var server=m_9236_().m_7654_();ServerPlayer p=owner==null?null:server.m_6846_().m_11259_(owner);
+            if(p==null||!TestSessions.active(p)||p.m_9236_()!=m_9236_()) { m_146870_();return; }
+            if(combat==null)combat=TestSessions.settings(p);
+        }
         player.syncPose();
         actions.tick();
         armor();
@@ -103,8 +129,10 @@ public final class TestBot extends PathfinderMob {
     }
     @Override public void onRemovedFromWorld() {
         if(brain!=null)brain.close("removed");
-        if(actions!=null)actions.removed();
-        if(player!=null)player.attached=false;
+        if(player==null||!player.official()){
+            if(actions!=null)actions.removed();
+            if(player!=null)player.attached=false;
+        }
         super.onRemovedFromWorld();
     }
     @Override public void m_7023_(Vec3 input) {
@@ -190,7 +218,7 @@ public final class TestBot extends PathfinderMob {
             double d=m_20280_(e);if(d<closest) { closest=d;targetEntity=e; }
         }
         if(targetEntity==null) { fire="没有可见敌方";operator.aim(false);return; }
-        Vec3 aim=aimPoint(targetEntity).m_82546_(m_146892_());
+        Vec3 aim=brain.shotPoint(targetEntity).m_82546_(m_146892_());
         float yaw=(float)(Math.toDegrees(Math.atan2(aim.f_82481_,aim.f_82479_))-90);
         float pitch=(float)-Math.toDegrees(Math.atan2(aim.f_82480_,Math.hypot(aim.f_82479_,aim.f_82481_)));
         m_146922_(yaw);m_146926_(pitch);f_20885_=yaw;f_20883_=yaw;operator.aim(true);

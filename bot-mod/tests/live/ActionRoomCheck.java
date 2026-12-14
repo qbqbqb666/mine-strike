@@ -17,7 +17,40 @@ import java.util.*;
 
 @Mod("actionroomcheck")
 public class ActionRoomCheck {
+    private static final Gson GSON=new Gson();
+    private final Map<Integer,Integer> ranges=new HashMap<>();
+    private final Set<Integer> hits=new HashSet<>();
+    private final int[] shotsByRange=new int[3],aimedByRange=new int[3],hitsByRange=new int[3];
+    private int heads,spawnAligned,viewAligned;
+    @SubscribeEvent public void projectile(net.minecraftforge.event.entity.EntityJoinLevelEvent e)throws Exception{
+        if(e.getLevel().f_46443_||!(e.getEntity() instanceof com.tacz.guns.entity.EntityKineticBullet b)
+                ||!(b.m_19749_() instanceof TestBot bot))return;
+        if(!(field(field(bot,"actions"),"tracked") instanceof TestBot target))return;
+        int band=bot.m_20280_(target)<=64?0:bot.m_20280_(target)<=400?1:2;
+        if(ranges.putIfAbsent(b.m_19879_(),band)!=null)return;
+        shotsByRange[band]++;
+        Vec3 eye=bot.m_146892_(),point=(Vec3)field(field(bot,"brain"),"shotAim");
+        if(point!=null&&BotHits.clip(target,eye,eye.m_82549_(point.m_82546_(eye).m_82490_(2)))!=null)aimedByRange[band]++;
+        if(BotHits.clip(target,eye,eye.m_82549_(bot.m_20252_(1).m_82490_(42)))!=null)viewAligned++;
+        Vec3 origin=b.m_20182_();
+        if(BotHits.clip(target,origin,origin.m_82549_(b.m_20184_().m_82541_().m_82490_(42)))!=null)spawnAligned++;
+    }
+    private void recordHit(Entity bullet,LivingEntity attacker,Entity victim,boolean head){
+        if(!(attacker instanceof TestBot bot)||!(victim instanceof TestBot other)||bot.team().equals(other.team()))return;
+        Integer band=ranges.get(bullet.m_19879_());
+        if(band==null||!hits.add(bullet.m_19879_()))return;
+        hitsByRange[band]++;
+        if(head)heads++;
+    }
+    @SubscribeEvent public void hurt(com.tacz.guns.api.event.common.EntityHurtByGunEvent.Post e){
+        if(e.getLogicalSide().isServer())recordHit(e.getBullet(),e.getAttacker(),e.getHurtEntity(),e.isHeadShot());
+    }
+    @SubscribeEvent public void kill(com.tacz.guns.api.event.common.EntityKillByGunEvent e){
+        if(e.getLogicalSide().isServer())recordHit(e.getBullet(),e.getAttacker(),e.getKilledEntity(),e.isHeadShot());
+    }
+    private club.pisquad.minecraft.csgrenades.entity.FlashBangEntity flash;
     private int warm;
+    private boolean trace;
     private String reachable="";
     private final Map<String,TestBot> bots=new HashMap<>();
     private TestBot current;
@@ -76,15 +109,22 @@ public class ActionRoomCheck {
     }
     private JsonObject state(ServerPlayer p)throws Exception {
         var s=new JsonObject();var entities=new JsonArray();
+        if(FormalCheck.active){s.add("formal",FormalCheck.state(p));return s;}
         for(var e:p.m_284548_().m_8583_()) {
             if(e instanceof MatchDropEntity||e instanceof ItemEntity||e.getClass().getName().contains("PracticeBomb")||e.getClass().getName().contains("csgrenades")) {
-                JsonObject d=new JsonObject();d.addProperty("id",e.m_19879_());d.addProperty("type",e.getClass().getSimpleName());d.addProperty("x",e.m_20185_());d.addProperty("z",e.m_20189_());
+                JsonObject d=new JsonObject();d.addProperty("id",e.m_19879_());d.addProperty("type",e.getClass().getSimpleName());d.addProperty("x",e.m_20185_());d.addProperty("y",e.m_20186_());d.addProperty("z",e.m_20189_());
                 if(e instanceof MatchDropEntity m)d.add("stack",stack(m.getItem()));else if(e instanceof ItemEntity m)d.add("stack",stack(m.m_32055_()));
                 if(e instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity b){d.addProperty("bomb",b.getState().name());d.addProperty("progress",b.getDemolitionProgress());d.addProperty("required",b.getTotalDemolitionProgress());}
+                if(e instanceof club.pisquad.minecraft.csgrenades.entity.FlashBangEntity f)flash=f;
                 entities.add(d);
             }
         }
         s.add("entities",entities);
+        if(flash!=null&&flash.m_20088_().m_135370_(club.pisquad.minecraft.csgrenades.entity.CounterStrikeGrenadeEntity.Companion.isExplodedAccessor())){
+            s.addProperty("flashY",flash.m_20186_());
+            s.addProperty("flashX",flash.m_20185_());
+            s.addProperty("flashZ",flash.m_20189_());
+        }
         s.addProperty("mode",p.f_8941_.m_9290_().name());
         s.addProperty("active",TestSessions.active(p));s.addProperty("side",TestSessions.team(p));
         s.addProperty("roomTick",p.m_284548_().m_46467_());
@@ -97,13 +137,30 @@ public class ActionRoomCheck {
             var data=new JsonObject();seats.add(data);
             data.addProperty("actor",a.m_20148_().toString());data.addProperty("side",b.team());data.addProperty("id",b.m_19879_());
             var brain=field(b,"brain");
+            var aim=field(brain,"aim");
+            if(aim!=null){
+                data.addProperty("talent",(Double)field(aim,"talent"));
+                data.addProperty("form",(Double)field(aim,"form"));
+            }
             data.addProperty("difficulty",String.valueOf(field(brain,"difficulty")));
+            data.addProperty("sound",(String)field(brain,"soundKind"));
+            data.addProperty("heard",(Long)field(brain,"soundAt"));
+            data.addProperty("until",(Long)field(brain,"soundUntil"));
             data.addProperty("contact",(Integer)field(brain,"contact"));
-            data.addProperty("waiting",String.valueOf(field(brain,"noticed")));
+            data.addProperty("waiting",String.valueOf(field(field(brain,"vision"),"noticed")));
             long now=p.m_284548_().m_46467_();
+            var choice=field(brain,"pending");
+            if(choice!=null){
+                data.addProperty("utilityKey",(String)field(choice,"key"));
+                data.addProperty("utilityY",((Vec3)field(brain,"pendingAim")).f_82480_);
+                data.addProperty("utilitySource",field(choice,"mark")!=null?"marked":field(choice,"report")!=null?"intel":"route");
+            }
+            data.addProperty("blinded",now<(Long)field(field(brain,"vision"),"blindUntil"));
             data.addProperty("glance",now<(Long)field(brain,"glanceUntil")&&field(brain,"glanceTarget")!=null);
             data.addProperty("shifting",now<(Long)field(brain,"shiftUntil"));
             data.addProperty("age",b.f_19797_);
+            data.addProperty("held",a.m_150109_().f_35977_);
+            data.addProperty("shots",(Integer)field(b,"shots"));
             data.addProperty("tracking",field(field(b,"actions"),"tracked")!=null);
             var mail=field(brain,"mail");
             data.addProperty("intelAt",(Long)field(mail,"intelAt"));
@@ -126,6 +183,11 @@ public class ActionRoomCheck {
             data.addProperty("bombs",a.m_150109_().m_18947_(com.phasetranscrystal.blockoffensive.item.BOItemRegister.C4.get()));
         }
         s.add("actors",seats);
+        s.addProperty("projectiles",ranges.size());s.addProperty("hits",hits.size());s.addProperty("heads",heads);
+        s.addProperty("viewAligned",viewAligned);s.addProperty("spawnAligned",spawnAligned);
+        s.add("shotsByRange",GSON.toJsonTree(shotsByRange));
+        s.add("aimedByRange",GSON.toJsonTree(aimedByRange));
+        s.add("hitsByRange",GSON.toJsonTree(hitsByRange));
         s.addProperty("reachable",reachable);
         var teamSeats=new JsonObject();
         for(var entry:bots.entrySet()){
@@ -146,11 +208,16 @@ public class ActionRoomCheck {
         }
         return s;
     }
+    private static void durable(TestBot bot){
+        bot.m_21051_(net.minecraft.world.entity.ai.attributes.Attributes.f_22276_).m_22100_(1000);
+        bot.m_21153_(1000);
+    }
     private int run(ServerPlayer p,String line)throws Exception{
         var v=line.split(" ");
         switch(v[0]){
+            case "formal" -> {FormalCheck.run(p,v);return 1;}
             case "demo","clear","add" -> {return command(p,line);}
-            case "demo-standoff" -> {
+            case "demo-standoff","demo-compare","demo-static" -> {
                 if(!p.m_5833_())return 0;
                 Set<TestBot> placed=new HashSet<>();
                 for(int i=1;i<v.length;i+=4){
@@ -163,7 +230,9 @@ public class ActionRoomCheck {
                     b.m_7678_(Double.parseDouble(v[i+1]),Double.parseDouble(v[i+2]),Double.parseDouble(v[i+3]),yaw,0);
                     b.f_20885_=yaw;b.f_20883_=yaw;
                     b.m_20256_(Vec3.f_82478_);
-                    b.m_20331_(true);
+                    if(v[0].equals("demo-standoff"))b.m_20331_(true);
+                    else durable(b);
+                    if(v[0].equals("demo-static")&&b.team().equals("t"))ai(b,"off");
                 }
                 int slot=0;
                 for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&!placed.contains(b)){
@@ -182,15 +251,13 @@ public class ActionRoomCheck {
                 var stop=actions.getClass().getDeclaredMethod("stopMove");
                 stop.setAccessible(true);stop.invoke(actions);
                 var brain=field(subject,"brain");
+                if(v.length>4)((java.util.Random)field(brain,"movement")).setSeed(Long.parseLong(v[4]));
                 var dirty=brain.getClass().getDeclaredField("dirty");
                 dirty.setAccessible(true);dirty.setBoolean(brain,true);
                 subject.m_7678_(105.5,18,66.5,-90,0);
                 subject.f_20885_=-90;subject.f_20883_=-90;
                 subject.m_20256_(Vec3.f_82478_);
-                if(v[3].equals("cover")){
-                    visitor.m_21051_(net.minecraft.world.entity.ai.attributes.Attributes.f_22276_).m_22100_(1000);
-                    visitor.m_21153_(1000);
-                }
+                if(v[3].equals("cover"))durable(visitor);
                 visitor.m_7678_(v[3].equals("rear")?100.5:109.5,18,66.5,-90,0);
                 visitor.m_20256_(Vec3.f_82478_);
                 if(v[3].equals("rear"))return subject.m_6469_(p.m_269291_().m_269396_(visitor),2f)?1:0;
@@ -209,17 +276,24 @@ public class ActionRoomCheck {
                 current.m_20256_(Vec3.f_82478_);
                 return hit?1:0;
             }
-            case "test-report","test-intel" -> {
+            case "test-report","test-sight","test-intel","test-node","test-smoke" -> {
                 var rooms=TeamDispatch.class.getDeclaredField("rooms");rooms.setAccessible(true);
                 var room=((Map<?,?>)rooms.get(null)).get(TestSessions.get(p).epoch());
                 var dust=field(room,"dust");
-                if(v[0].equals("test-intel")){
+                if(v[0].equals("test-smoke")){
+                    var blocked=dust.getClass().getDeclaredMethod("obscured",Vec3.class,Vec3.class);
+                    blocked.setAccessible(true);
+                    var to=new Vec3(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]));
+                    reachable=Boolean.TRUE.equals(blocked.invoke(dust,current.m_146892_(),to))?"SMOKE":"CLEAR";
+                }else if(v[0].equals("test-intel")){
                     var intel=dust.getClass().getDeclaredMethod("intel",String.class,String.class,UUID.class);
                     intel.setAccessible(true);intel.invoke(dust,"ct",v[1],p.m_20148_());
                 }else{
                     var report=dust.getClass().getDeclaredMethod("report",String.class,int.class,String.class,UUID.class,long.class);
                     report.setAccessible(true);
-                    report.invoke(dust,"ct",bots.get(v[1]).m_19879_(),v[2],bots.get("c0").m_20148_(),p.m_284548_().m_46467_());
+                    if(v[0].equals("test-node"))report.invoke(dust,current.team(),-1,v[1],p.m_20148_(),p.m_284548_().m_46467_());
+                    else if(v[0].equals("test-sight"))report.invoke(dust,"t",bots.get(v[1]).m_19879_(),v[2],bots.get("t0").m_20148_(),p.m_284548_().m_46467_());
+                    else report.invoke(dust,"ct",bots.get(v[1]).m_19879_(),v[2],bots.get("c0").m_20148_(),p.m_284548_().m_46467_());
                 }
                 return 1;
             }
@@ -233,6 +307,21 @@ public class ActionRoomCheck {
                 var report=brain.getClass().getDeclaredMethod("report",String.class,String.class);
                 report.setAccessible(true);report.invoke(brain,"assist-request",v[1]);
                 return 1;
+            }
+            case "trace" -> {trace=v[1].equals("on");return 1;}
+            case "test-durable" -> {
+                current.m_21051_(net.minecraft.world.entity.ai.attributes.Attributes.f_22276_).m_22100_(1000);
+                current.m_21153_(1000);return 1;
+            }
+            case "test-sprint" -> {current.m_6858_(true);return 1;}
+            case "test-skill" -> {
+                var brain=field(current,"brain");
+                var difficulty=brain.getClass().getDeclaredField("difficulty");
+                difficulty.setAccessible(true);
+                for(var level:difficulty.getType().getEnumConstants())if(level.toString().equals(v[1])){
+                    difficulty.set(brain,level);return 1;
+                }
+                return 0;
             }
             case "test-disable" -> {ai(current,"off");return 1;}
             case "ray" -> {
@@ -282,6 +371,35 @@ public class ActionRoomCheck {
                 p.m_8061_(EquipmentSlot.MAINHAND,gun);var before=new HashSet<>(bots.values());int result=command(p,"add");if(result!=1)return 0;
                 current=p.m_9236_().m_6443_(TestBot.class,p.m_20191_().m_82400_(4),b->!before.contains(b)).get(0);bots.put(v[1],current);return 1;
             }
+            case "test-movement-seed" -> {
+                ((Random)field(field(current,"brain"),"movement")).setSeed(Long.parseLong(v[1]));
+                return 1;
+            }
+            case "test-utility-seed" -> {
+                ((Random)field(field(current,"brain"),"perception")).setSeed(Long.parseLong(v[1]));
+                return 1;
+            }
+            case "test-utility-cells" -> {
+                var brain=field(current,"brain");
+                var clear=brain.getClass().getDeclaredMethod("utilityClear",Vec3.class,Vec3.class);
+                clear.setAccessible(true);
+                var dest=new Vec3(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]));
+                var aimAt=brain.getClass().getDeclaredMethod("markedAim",Vec3.class,boolean.class);
+                aimAt.setAccessible(true);
+                Vec3 original=current.m_20182_();
+                var result=new StringBuilder();
+                try{
+                    for(int i=5;i<v.length;i+=3){
+                        current.m_7678_(Double.parseDouble(v[i]),Double.parseDouble(v[i+1]),Double.parseDouble(v[i+2]),0,0);
+                        var aim=aimAt.invoke(brain,dest,v[4].equals("flash"));
+                        result.append(aim!=null&&(boolean)clear.invoke(brain,dest,aim)?'1':'0');
+                    }
+                    reachable=result.toString();
+                }finally{
+                    current.m_7678_(original.f_82479_,original.f_82480_,original.f_82481_,0,0);
+                }
+                return 1;
+            }
             case "check-links" -> {
                 Vec3 start=current.m_20182_();boolean ground=current.m_20096_();
                 var results=new StringBuilder();
@@ -320,7 +438,7 @@ public class ActionRoomCheck {
                 return 1;
             }
             case "select" -> {current=bots.get(v[1]);return current!=null?1:0;}
-            case "position" -> {current.m_7678_(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),0,0);return 1;}
+            case "position" -> {current.m_7678_(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),v.length>4?Float.parseFloat(v[4]):0,0);return 1;}
             case "walkclient" -> {walked=0;clientWalk=Integer.parseInt(v[1]);return 1;}
             case "focus" -> {
                 for(int i=0;i<8;i++) {
@@ -392,7 +510,7 @@ public class ActionRoomCheck {
             case "kill" -> {current.m_6074_();return 1;}
             case "state" -> {return 1;}
             case "host" -> {p.m_8999_(p.m_284548_(),Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),0,0);return 1;}
-            case "exit" -> {TestSessions.exit(p);current=null;bots.clear();return 1;}
+            case "exit" -> {flash=null;TestSessions.exit(p);current=null;bots.clear();return 1;}
             default -> {
                 look(p,current);
                 int code=command(p,"act "+line);
@@ -405,6 +523,13 @@ public class ActionRoomCheck {
         if(event.phase!=TickEvent.Phase.END||event.getServer().m_6846_().m_11314_().isEmpty()||++warm<60)return;
         if(botWalk>0 && --botWalk==0)botWalked=current.m_20182_().m_82554_(botStart);
         if(!Files.isDirectory(path))Files.createDirectories(path);
+        if(trace){
+            var log=new StringBuilder();
+            for(var b:bots.values())if(b.m_6084_())log.append(b.m_9236_().m_46467_()).append(" ").append(b.m_19879_())
+                .append(" ").append(b.m_20185_()).append(" ").append(b.m_20186_()).append(" ").append(b.m_20189_())
+                .append(" ").append(b.m_146908_()).append(" ").append(TeamDispatch.role(b)).append("\n");
+            Files.writeString(path.resolve("trace"),log,StandardOpenOption.CREATE,StandardOpenOption.APPEND);
+        }
         if(!Files.exists(path.resolve("request")))return;
         String[] input=Files.readString(path.resolve("request")).strip().split("\n",2);
         Files.delete(path.resolve("request"));var reply=new JsonObject();

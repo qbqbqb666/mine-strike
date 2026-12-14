@@ -20,7 +20,8 @@ public final class MatchLobby {
     private static int ticks;
     public record State(String map, boolean available, boolean started, String team,
                         int total, int readyCount, int endCount, int tCount, int ctCount,
-                        boolean ready, boolean ending, String message) {}
+                        boolean ready, boolean ending, String message, List<MatchSeats.Seat> seats,
+                        String difficulty, boolean editable, boolean botsEnabled) {}
     public static CSGameMap map() {
         if (!FPSMCore.initialized()) return null;
         List<CSGameMap> maps = FPSMCore.getInstance().getMapByClass(CSGameMap.class);
@@ -40,7 +41,11 @@ public final class MatchLobby {
         boolean started = map != null && map.isStart;
         if (current != map || wasStarted != started) votes.clear();
         current = map; wasStarted = started;
-        if (FPSMCore.initialized()) votes.update(roster(map), started);
+        if (FPSMCore.initialized()) {
+            var online = roster(map);
+            votes.update(online, started);
+            MatchSeats.sync(map, online);
+        }
         return map;
     }
     public static void send(ServerPlayer player, String message) {
@@ -50,7 +55,9 @@ public final class MatchLobby {
         State state = new State(map == null ? "" : map.getMapName(), map != null,
                 map != null && map.isStart, online.getOrDefault(id, ""), online.size(),
                 votes.readyCount(), votes.endCount(), (int) online.values().stream().filter("t"::equals).count(),
-                (int) online.values().stream().filter("ct"::equals).count(), votes.ready(id), votes.ending(id), message);
+                (int) online.values().stream().filter("ct"::equals).count(), votes.ready(id), votes.ending(id), message,
+                MatchSeats.snapshot(map,id,online), MatchSeats.difficulty(),
+                map != null && !map.isStart && !MapBaseline.busy(map), MatchSeats.supported(map));
         SkinNetwork.sendLobby(player, SkinCatalog.JSON.toJson(state));
     }
     public static void notifyAll(String message) { broadcast(message); }
@@ -68,12 +75,8 @@ public final class MatchLobby {
         switch (action) {
             case "t", "ct" -> {
                 if (map.isStart) { send(player, "比赛中无法更换阵营。"); return; }
-                BaseTeam target = action.equals("t") ? map.getTTeam() : map.getCTTeam();
-                if (target.hasPlayer(id)) { send(player, "已经在该阵营。"); return; }
-                if (target.getRemainingLimit() == 0) { send(player, "该阵营人数已满。"); return; }
-                map.join(target.name, player);
+                message = MatchSeats.move(map, player, MatchSeats.free(action));
                 refresh();
-                message = target.hasPlayer(id) ? "已加入 " + action.toUpperCase(Locale.ROOT) : "加入失败。";
             }
             case "ready" -> {
                 if (map.isStart) { send(player, "比赛已开始。"); return; }
@@ -88,7 +91,11 @@ public final class MatchLobby {
                 votes.toggleEnd(id);
                 message = votes.ending(id) ? "已同意结束比赛，等待全员同意。" : "已撤回结束同意。";
             }
-            default -> { send(player, "无效的比赛操作。"); return; }
+            default -> {
+                if (map.isStart) { send(player, "比赛中无法调整席位或难度。"); return; }
+                message = MatchSeats.action(map, player, action);
+                refresh();
+            }
         }
         String outcome = evaluate(map);
         broadcast(outcome.isEmpty() ? message : outcome);
@@ -141,9 +148,10 @@ public final class MatchLobby {
         broadcast(evaluate(map));
     }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        MatchSeats.forget(event.getEntity().m_20148_());
         votes.forget(event.getEntity().m_20148_());
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
-        votes.clear(); managed.clear(); current = null; wasStarted = false; ticks = 0;
+        MatchSeats.clear(); votes.clear(); managed.clear(); current = null; wasStarted = false; ticks = 0;
     }
 }

@@ -1,0 +1,123 @@
+package bench;
+
+import com.google.gson.*;
+import dev.minestrike.bots.*;
+import dev.minestrike.skins.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.client.Minecraft;
+import java.util.*;
+
+final class FormalCheck {
+    static boolean active;
+    private static java.lang.reflect.Field member(Class<?> type,String name)throws Exception{
+        var field=type.getDeclaredField(name);field.setAccessible(true);return field;
+    }
+    private static Object field(Object o,String key)throws Exception{return member(o.getClass(),key).get(o);}
+    static void run(ServerPlayer p,String[] v)throws Exception{
+        active=true;
+        var map=MatchLobby.map();
+        var mc=Minecraft.m_91087_();
+        switch(v[1]){
+            case "state" -> {}
+            case "lobby" -> MatchLobby.action(p,v[2]);
+            case "open" -> mc.execute(()->net.minecraft.client.KeyMapping.m_90835_(SkinClient.OPEN.getKey()));
+            case "click" -> mc.execute(()->{
+                if(mc.f_91080_ instanceof icyllis.modernui.mc.MuiScreen screen){
+                    var f=screen.getFragment();
+                    icyllis.modernui.mc.forge.MuiForgeApi.postToUiThread(()->{
+                        try{
+                            Object control=field(f,v[2]);
+                            if(v.length>3)control=java.lang.reflect.Array.get(control,Integer.parseInt(v[3]));
+                            var button=(icyllis.modernui.view.View)control;
+                            if(button.isShown()&&button.isEnabled())button.performClick();
+                        }catch(Exception e){throw new RuntimeException(e);}
+                    });
+                }
+            });
+            case "done" -> active=false;
+            case "shot" -> mc.execute(()->net.minecraft.client.Screenshot.m_92295_(new java.io.File("."),"lobby.png",mc.m_91385_(),c->{}));
+            case "close" -> mc.execute(()->mc.m_91152_(null));
+            case "kill" -> {for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&b.m_6084_()&&v[2].equals(b.team()))b.m_6074_();}
+            case "score" -> {map.getTTeam().setScores(Integer.parseInt(v[2]));map.getCTTeam().setScores(Integer.parseInt(v[3]));}
+            case "round" -> map.startNewRound();
+            case "skip" -> member(map.getClass(),"currentPauseTime").setInt(map,10000);
+            default -> throw new IllegalArgumentException(v[1]);
+        }
+    }
+    static JsonObject state(ServerPlayer p)throws Exception{
+        var result=new JsonObject();
+        var map=MatchLobby.map();
+        result.addProperty("start",map.isStart);
+        result.addProperty("busy",MapBaseline.busy(map));
+        result.addProperty("baseline",MapBaseline.exists(map));
+        result.addProperty("live",map.canRestTime()&&map.isStart);
+        result.addProperty("wait",(boolean)field(map,"isWaiting"));
+        result.addProperty("winner",(boolean)field(map,"isWaitingWinner"));
+        result.addProperty("level",MatchSeats.difficulty());
+        result.addProperty("human",map.getMapTeams().getTeamByPlayer(p).map(t->t.name).orElse(""));
+        result.addProperty("online",p.m_20194_().m_6846_().m_11314_().size());
+        result.addProperty("t",map.getTTeam().getOnlinePlayers().size());
+        result.addProperty("ct",map.getCTTeam().getOnlinePlayers().size());
+        result.addProperty("score",map.getTTeam().getScores()+map.getCTTeam().getScores());
+        var screen=Minecraft.m_91087_().f_91080_;
+        result.addProperty("screen",screen==null?"":screen.getClass().getSimpleName());
+        result.addProperty("panel",screen instanceof icyllis.modernui.mc.MuiScreen ui&&ui.getFragment() instanceof SkinSelectionFragment);
+        var lobby=member(SkinClient.class,"lobby").get(null);
+        if(lobby!=null)result.add("ui",new Gson().toJsonTree(lobby));
+        var connection=Minecraft.m_91087_().m_91403_();
+        int profiles=0,faces=0;
+        if(connection!=null)for(var info:connection.m_246170_()){
+            var profile=info.m_105312_();
+            if(profile.getName().startsWith("BOT ")){
+                profiles++;
+                String selection=SkinClient.botAgent(profile.getId());
+                if(selection!=null&&AgentSkins.texture(selection).equals(info.m_105337_()))faces++;
+            }
+        }
+        result.addProperty("profiles",profiles);
+        result.addProperty("faces",faces);
+        var scores=(Map<?,?>)member(MatchDamage.class,"totals").get(null);
+        result.addProperty("damage",scores.get(map) instanceof Map<?,?> values?values.size():0);
+        int bodies=0;
+        for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&b.m_6084_())bodies++;
+        result.addProperty("bodies",bodies);
+        var bots=new JsonArray();
+        for(var slot:MatchSeats.bots()){
+            var b=new JsonObject();bots.add(b);
+            b.addProperty("name",slot.name());b.addProperty("index",slot.index());
+            b.addProperty("style",slot.choices().hashCode());b.addProperty("styles",slot.choices().size());
+            b.addProperty("music",slot.choices().containsKey(MusicBoxes.KEY));
+            var player=OfficialMatch.account(slot.id());
+            if(player==null)continue;
+            var music=com.phasetranscrystal.blockoffensive.sound.MVPMusicManager.getInstance();
+            String key=slot.id().toString();
+            b.addProperty("track",music.playerHasMvpMusic(key)&&music.getMvpMusic(key).toString().equals(slot.choices().get(MusicBoxes.KEY)));
+            int skins=0;
+            for(int i=0;i<player.m_150109_().m_6643_();i++){
+                var item=player.m_150109_().m_8020_(i);
+                var tag=item.m_41783_();
+                if(tag==null)continue;
+                String type=tag.m_128441_("GunId")?"GunId":"MeleeWeaponId";
+                String id=tag.m_128461_(type);
+                var group=MineStrikeSkins.catalog.groupFor(type,id);
+                if(group!=null&&id.equals(slot.choices().get(group.key)))skins++;
+            }
+            b.addProperty("skins",skins);
+            var team=map.getMapTeams().getTeamByPlayer(player).orElseThrow();
+            var data=team.getPlayerData(slot.id()).orElseThrow();
+            b.addProperty("team",team.name);b.addProperty("alive",data.isLiving());b.addProperty("kills",data.getKills()+data._kills());b.addProperty("deaths",data.getDeaths()+data._deaths());
+            b.addProperty("money",map.getShop(player).orElseThrow().getPlayerShopData(player).getMoney());
+            b.addProperty("items",java.util.stream.IntStream.range(0,player.m_150109_().m_6643_()).filter(i->!player.m_150109_().m_8020_(i).m_41619_()).count());
+            var body=(TestBot)field(player,"body");
+            if(body!=null){
+                b.addProperty("id",body.m_19879_());b.addProperty("hp",body.m_21223_());
+                b.addProperty("x",body.m_20185_());b.addProperty("z",body.m_20189_());
+                b.addProperty("level",field(field(body,"brain"),"difficulty").toString());
+                b.addProperty("ai",body.decisionStatus());
+                var method=TestBot.class.getDeclaredMethod("agent");method.setAccessible(true);
+                b.addProperty("agent",AgentSkins.chosen(team.name,slot.choices()).equals(method.invoke(body)));
+            }
+        }
+        result.add("bots",bots);return result;
+    }
+}

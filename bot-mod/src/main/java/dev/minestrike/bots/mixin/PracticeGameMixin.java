@@ -28,6 +28,8 @@ import java.util.function.Supplier;
 public final class PracticeGameMixin {
     @Mixin(value=MineStrikeSkins.class,remap=false)
     public static abstract class SkinMap {
+        @Inject(method="begin",at=@At("HEAD"))
+        private static void registerSeats(CSGameMap map,CallbackInfo ci){OfficialMatch.prepare(map);}
         @Inject(method="map",at=@At("HEAD"),cancellable=true)
         private static void practiceMap(ServerPlayer player, CallbackInfoReturnable<CSGameMap> ci) {
             var state = TestSessions.get(player);
@@ -57,7 +59,7 @@ public final class PracticeGameMixin {
         @org.spongepowered.asm.mixin.Unique
         private void bots$filter(ServerPlayer player, CallbackInfo ci) {
             var state = TestSessions.get(player);
-            if (state != null && state.shop() != (Object)this) ci.cancel();
+            if (OfficialMatch.bot(player) || state != null && state.shop() != (Object)this) ci.cancel();
         }
         @Inject(method="lambda$syncShopData$2",at=@At("HEAD"),cancellable=true)
         private void all(java.util.UUID id, ServerPlayer player, CallbackInfo ci) { bots$filter(player,ci); }

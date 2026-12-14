@@ -118,6 +118,58 @@ def wall():
     run('exit')
     check('持续断视后绕开遮挡，重新目击后才恢复射击')
 
+def empty_primary():
+    start('t')
+    add('carrier',65.5,15,.5)
+    run('host 63 15 .5')
+    run('budget 0')
+    run('ammo 0 0 60')
+    run('slot secondary')
+    run('host 55 32 45')
+    s=run('team dust2')
+    first=s['tick']
+    s=wait_for('moving carrier selects empty primary',lambda st:st['held']==0,1.5)
+    assert s['tick']-first<=10 and s['actors'][0]['bombs']==1
+    s=wait_for('carrier reload',lambda st:st['reloading'],3)
+    before=xyz(s)
+    s=wait_for('carrier refilled',lambda st:ammo(st)[0]>0 and ammo(st)[1]<60,6)
+    print('carrier',ammo(s),s['decision'],math.dist(before,xyz(s)))
+    assert s['actors'][0]['bombs']==1 and math.dist(before,xyz(s))>.5
+    run('exit')
+    check('T 持包移动时空主槽立即补弹，途中保留任务')
+
+    for side,other in [('t','ct'),('ct','t')]:
+        new(side)
+        run('face 90 0')
+        run('slot primary')
+        run('ammo 0 1 60')
+        run('side '+other)
+        ai('on')
+        s=wait_for('last shot then secondary',lambda st:st['held']==1 and st['shooting'],4)
+        assert ammo(s)==(0,60)
+        lost=run('side '+side)
+        s=wait_for('return to primary',lambda st:st['held']==0,1.5)
+        assert s['tick']-lost['tick']<=6
+        print('return',side,s['tick']-lost['tick'])
+        wait_for('start refill',lambda st:st['reloading'],3)
+        run('side '+other)
+        s=wait_for('interrupt for new contact',lambda st:st['held']==1 and st['shooting'],2)
+        assert ammo(s)==(0,60)
+        run('side '+side)
+        s=wait_for('resume refill',lambda st:ammo(st)[0]>0 and ammo(st)[1]<60,6)
+        assert s['held']==0
+        run('exit')
+    check('双方交战使用副槽，脱战立即切回空主槽，再次接敌中断，脱战后完成补弹')
+
+    new('t')
+    run('ammo 0 0 0')
+    run('slot secondary')
+    ai('on')
+    for s in samples(35):
+        assert s['held']==1 and not s['reloading']
+    run('exit')
+    check('主槽没有备弹时保留可用副槽')
+
 def refill():
     for remaining,duty in [(3,True),(0,True),(0,False)]:
         new('ct')
@@ -174,4 +226,4 @@ def ramp():
     check('从日志三处受阻位置走到原 A 平台目标 D5581')
 
 if __name__=='__main__':
-    for case in (standoff,crate,friend,wall,refill,urgent,ramp):case()
+    for case in (empty_primary,standoff,crate,friend,wall,refill,urgent,ramp):case()

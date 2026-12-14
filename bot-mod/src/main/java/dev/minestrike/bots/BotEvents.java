@@ -96,9 +96,9 @@ public final class BotEvents {
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent e) { if(e.getEntity() instanceof ServerPlayer p)TestSessions.recover(p); }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
     @SubscribeEvent public static void changed(PlayerEvent.PlayerChangedDimensionEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
-    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { TeamDispatch.clear();TestSessions.stop(e.getServer()); }
+    @SubscribeEvent public static void stopping(ServerStoppingEvent e) { OfficialMatch.stop();TeamDispatch.clear();TestSessions.stop(e.getServer()); }
     @SubscribeEvent public static void rosters(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) {TestSessions.syncRosters(e.getServer());TeamDispatch.tick(e.getServer());DustDemo.tickAll();}
+        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) {TestSessions.syncRosters(e.getServer());TeamDispatch.tick(e.getServer());OfficialMatch.tick();DustDemo.tickAll();}
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if(e.phase==TickEvent.Phase.END&&e.player instanceof ServerPlayer p&&TestSessions.active(p)) {
@@ -117,24 +117,53 @@ public final class BotEvents {
         Entity attacker=e.getSource().m_7639_();String a=attacker instanceof LivingEntity l?TestSessions.team(l):"";
         String b=TestSessions.team(e.getEntity());
         if((attacker instanceof TestBot||attacker instanceof BotPlayer)&&b.isEmpty())e.setCanceled(true);
-        else if(!a.isEmpty()&&a.equals(b))e.setCanceled(true);
+        else if(!a.isEmpty()&&a.equals(b)&&(attacker instanceof TestBot||attacker instanceof BotPlayer
+                ||e.getEntity() instanceof TestBot||attacker instanceof ServerPlayer p&&TestSessions.active(p)))e.setCanceled(true);
     }
-    @SubscribeEvent(priority=EventPriority.LOWEST) public static void step(VanillaGameEvent e){
-        if(e.getVanillaEvent()!=net.minecraft.world.level.gameevent.GameEvent.f_157785_
-                ||!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)
-                ||!(e.getCause() instanceof LivingEntity actor)||actor.m_6144_()||actor.m_20067_())return;
+    enum Sound {
+        STEP(14,36),RUN(20,44),LAND(18,44),FIRE(38,66),RELOAD(11,32),THROW(13,32),INTERACT(15,40);
+        final int range,memory;
+        Sound(int range,int memory){this.range=range;this.memory=memory;}
+    }
+    static void sound(LivingEntity source,Vec3 origin,Sound kind){
+        LivingEntity actor=source instanceof BotPlayer player?player.body:source;
+        if(actor==null||!(actor.m_9236_() instanceof net.minecraft.server.level.ServerLevel level))return;
         String side=TestSessions.team(actor);
         if(side.isEmpty())return;
-        Vec3 origin=e.getEventPosition();
-        for(var listener:level.m_6443_(TestBot.class,new AABB(origin,origin).m_82400_(16),
+        if(source!=actor)origin=actor.m_20182_();
+        for(var listener:level.m_6443_(TestBot.class,new AABB(origin,origin).m_82400_(kind.range+3),
                 b->b.brain!=null&&b.brain.enabled&&!side.equals(b.team())))
-            listener.brain.hear(actor,origin);
+            listener.brain.hear(actor,origin,kind);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void step(VanillaGameEvent e){
+        if(!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel)
+                ||!(e.getCause() instanceof LivingEntity actor)||actor.m_20067_())return;
+        var event=e.getVanillaEvent();
+        if(event==net.minecraft.world.level.gameevent.GameEvent.f_157770_&&actor.f_19789_>=.55f)
+            sound(actor,e.getEventPosition(),Sound.LAND);
+        else if(event==net.minecraft.world.level.gameevent.GameEvent.f_157785_&&!actor.m_6144_())
+            sound(actor,e.getEventPosition(),actor.m_20142_()?Sound.RUN:Sound.STEP);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void fired(com.tacz.guns.api.event.common.GunFireEvent e){
+        if(e.getLogicalSide().isServer())sound(e.getShooter(),e.getShooter().m_20182_(),Sound.FIRE);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void reload(com.tacz.guns.api.event.common.GunReloadEvent e){
+        if(e.getLogicalSide().isServer())sound(e.getEntity(),e.getEntity().m_20182_(),Sound.RELOAD);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void thrown(EntityJoinLevelEvent e){
+        if(!e.getLevel().f_46443_&&e.getEntity() instanceof club.pisquad.minecraft.csgrenades.entity.CounterStrikeGrenadeEntity item
+                &&item.m_19749_() instanceof LivingEntity owner)sound(owner,item.m_20182_(),Sound.THROW);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void damaged(LivingDamageEvent e) {
-        if(e.getAmount()<=0||!(e.getEntity() instanceof TestBot bot)||bot.brain==null)return;
+        if(e.getAmount()<=0)return;
         Entity source=e.getSource().m_7639_();
+        OfficialMatch.damage(e.getEntity(),source,e.getAmount());
+        if(!(e.getEntity() instanceof TestBot bot)||bot.brain==null)return;
         if(source instanceof BotPlayer actor)source=actor.body;
         if(source instanceof LivingEntity other)bot.brain.hitFrom(other);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void matchDeath(LivingDeathEvent e) {
+        if(e.getEntity() instanceof TestBot b)OfficialMatch.death(b,e.getSource());
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void death(LivingDeathEvent e) {
         if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))e.setCanceled(true);

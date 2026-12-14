@@ -25,6 +25,7 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     private List<AreaData> fullAreas;
     boolean onMap(){return fullAreas!=null;}
     void useMap(BotPlayer p){
+        if(p.official())issued=true;
         if(fullAreas==null)fullAreas=List.copyOf(p.room.map().getBombAreaData());
     }
     CompositionC4Entity device;
@@ -49,6 +50,8 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     }
     boolean canPlant(BotPlayer p) {
         ItemStack held=p.m_21205_();
+        if(p.official())return device==null&&p.body.team().equals("t")&&isBomb(held)&&p.body.m_20096_()
+            &&p.room.map().checkPlayerIsInBombArea(p)&&p.room.map().checkCanPlacingBombs(p.body.team());
         return issued && device==null && p.body.team().equals("t") && isBomb(held)
             && held.m_41783_()!=null && epoch.equals(held.m_41783_().m_128461_("MineStrikePracticeBomb"))
             && p.body.m_20096_() && checkPlayerIsInBombArea(p);
@@ -79,6 +82,11 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     void plant(BotPlayer p) {
         if(!canPlant(p))throw new IllegalStateException("安装条件失效");
         plantedSite=fullAreas==null?(WEST.isPlayerInArea(p)?"W":"S"):DustMap.get().cell(p.m_20182_());
+        if(p.official()){
+            ItemStack item=p.m_21205_();
+            p.m_21008_(net.minecraft.world.InteractionHand.MAIN_HAND,item.m_41720_().m_5922_(item,p.m_9236_(),p));
+            return;
+        }
         var planted=new CompositionC4Entity(p.m_9236_(),p.m_20185_(),p.m_20186_()+.25,p.m_20189_(),p,this) {
             @Override public void m_8119_() {
                 if(!isDeleting() && getFuse()<=1) {
@@ -109,9 +117,15 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
             if(isBomb(s)) { FPSMUtil.playerDropMatchItem(p,s);p.m_150109_().m_6836_(i,ItemStack.f_41583_); }
         }
     }
+    static void observe(TeamDispatch.Room room,CompositionC4Entity device){
+        var r=current(room.epoch);
+        if(r==null)return;
+        r.device=device;
+        if(device!=null)r.plantedSite=room.location(device.m_20182_());
+    }
     static void close(String epoch) {
         var r=rooms.remove(epoch);
-        if(r!=null&&r.device!=null)r.device.m_146870_();
+        if(r!=null&&r.device!=null&&!epoch.startsWith("official:"))r.device.m_146870_();
     }
     @Override public void setBombEntity(BlastBombEntity value) {
         if(value==null&&device!=null&&device.getState().name().equals("DEFUSED"))defused=true;

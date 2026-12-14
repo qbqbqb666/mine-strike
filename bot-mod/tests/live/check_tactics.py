@@ -21,7 +21,7 @@ def push(wanted=None):
         s=team_wait('individual opening',lambda st:len(roles(st,'push'))+len(roles(st,'defend'))==5)
         assert all('autonomous' in job for job in s['teamSeats'].values())
         movers=[b for b in s['actors'] if b['role'].startswith('push ')]
-        assert all(b['role'].split()[3] in ('aGate','aShort','bUpper','mid') for b in movers)
+        assert all(b['role'].split()[3] in ('aGate','aOutside','aShort','bUpper','bLower','mid') for b in movers)
         if wanted:movers=[b for b in movers if b['role'].split()[3]==wanted]
         if movers:break
         run('team next ct')

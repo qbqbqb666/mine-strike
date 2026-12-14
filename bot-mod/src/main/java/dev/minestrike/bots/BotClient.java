@@ -92,6 +92,8 @@ public final class BotClient {
                 new HumanoidArmorModel<>(c.m_174023_(ModelLayers.f_171165_)),c.m_266367_()));
         }
         @Override public ResourceLocation m_5478_(TestBot b) {
+            var skin=dev.minestrike.skins.AgentSkins.texture(b.agent());
+            if(skin!=null)return skin;
             return new ResourceLocation("minestrike_skins","textures/entity/agents/"+(b.team().equals("ct")?"ct1_sas":"t1_phoenix")+".png");
         }
         @Override protected void m_7546_(TestBot bot,com.mojang.blaze3d.vertex.PoseStack pose,float partial) {

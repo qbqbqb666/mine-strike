@@ -57,6 +57,8 @@ public final class PracticeClientMixin {
         private static void practiceBots(net.minecraft.world.entity.Entity entity, CallbackInfoReturnable<Boolean> ci) {
             if (BotClient.active && entity instanceof dev.minestrike.bots.TestBot bot)
                 ci.setReturnValue(!BotClient.watching()&&!BotClient.team.equals(bot.team()));
+            else if(entity instanceof dev.minestrike.bots.TestBot)
+                ci.setReturnValue(dev.minestrike.skins.TeamRadarClient.hidden(entity.m_20148_()));
         }
     }
 

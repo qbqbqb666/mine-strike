@@ -27,7 +27,8 @@ def jvm_arguments():
 
 def check():
     installed=sys.argv[1:2]==["--installed"]
-    if not installed:
+    candidate=sys.argv[1:2]==["--candidate"]
+    if not installed and not candidate:
         subprocess.run([sys.executable, str(bot/"build.py"), "--libraries", str(libraries)], check=True)
     with tempfile.TemporaryDirectory(dir=bot/"build", prefix="action-check-") as temporary:
         root = Path(temporary)
@@ -44,6 +45,9 @@ def check():
         options.write_text(settings)
         mod = "mine-strike-bots-0.1.0.jar"
         if not installed:shutil.copyfile(bot/"build/libs"/mod, game/"mods"/mod)
+        skin="mine-strike-skins-0.1.0.jar"
+        if candidate:shutil.copyfile(pack/"skin-mod/build/libs"/skin,game/"mods"/skin)
+        print("Tested skins JAR SHA-256",hashlib.sha256((game/"mods"/skin).read_bytes()).hexdigest(),flush=True)
         print("Tested bot JAR SHA-256",hashlib.sha256((game/"mods"/mod).read_bytes()).hexdigest(),flush=True)
         classes = root/"classes"
         (classes/"META-INF").mkdir(parents=True)
@@ -72,9 +76,9 @@ def check():
         with (bot/"build/live-launch.log").open("w") as log:
             client=subprocess.Popen(["java",*args],cwd=game,stdout=log,stderr=subprocess.STDOUT)
             try:
-                suites=sys.argv[2 if installed else 1:] or ["check_actions","check_decisions","check_interruptions","check_objectives","check_teams"]
+                suites=sys.argv[2 if installed or candidate else 1:] or ["check_actions","check_decisions","check_interruptions","check_objectives","check_teams"]
                 for suite in suites:
-                    if suite not in ("check_actions","check_decisions","check_interruptions","check_objectives","check_teams","check_routes","check_dust","check_links","check_round","check_demo","check_demo_long","check_watch","check_awareness","check_coordination","check_economy","check_combat","check_climbs","check_paths","check_tactics","check_endgame","check_cover"):raise ValueError(suite)
+                    if suite not in ("check_formal","check_actions","check_decisions","check_interruptions","check_objectives","check_teams","check_routes","check_dust","check_links","check_round","check_demo","check_demo_long","check_watch","check_awareness","check_coordination","check_economy","check_combat","check_climbs","check_paths","check_tactics","check_endgame","check_cover","check_utility","check_modules","check_personal","check_rally"):raise ValueError(suite)
                     subprocess.run([sys.executable,"-u",str(tests/(suite+".py")),str(game)],check=True)
             finally:
                 client.terminate()

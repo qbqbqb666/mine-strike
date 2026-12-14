@@ -4,6 +4,12 @@
   "package": "dev.minestrike.bots.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "OfficialMixin$Capacity",
+    "OfficialMixin$Roster",
+    "OfficialMixin$Transfer",
+    "OfficialMixin$Voters",
+    "OfficialMixin$Music",
+    "OfficialMixin$Rounds",
     "TestRulesMixin$Agents",
     "TestRulesMixin$Combat",
     "TestRulesMixin$Match",
@@ -25,6 +31,7 @@
     "PracticeGameMixin$ShopSync"
   ],
   "client": [
+    "OfficialMixin$Portrait",
     "TestMenuMixin",
     "BotRenderMixin$Context",
     "BotRenderMixin$Armor",

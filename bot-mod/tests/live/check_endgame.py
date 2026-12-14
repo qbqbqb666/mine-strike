@@ -122,7 +122,7 @@ def countdown():
     run('exit')
     check('低血先撤、满血守包后撤离、远端 CT 保枪、近处 Bot 受伤、房主血量不变')
 
-def b_start(fuse):
+def b_start(fuse,positions=None):
     start('t')
     add('planter',109.5,15,.5)
     run('host 55 32 45')
@@ -139,7 +139,7 @@ def b_start(fuse):
     run('kill')
     run('side ct')
     run('fuse '+str(fuse+10))
-    ids=[add(name,x,y,z)['id'] for name,x,y,z in [('one',99.5,14,14.5),('five',99.5,14,15.5),('three',98.5,12,33.5)]]
+    ids=[add(name,x,y,z)['id'] for name,x,y,z in positions or [('one',99.5,14,14.5),('five',99.5,14,15.5),('three',98.5,12,33.5)]]
     run('host 55 32 45')
     return ids,run('fuse '+str(fuse))
 
