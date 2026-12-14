@@ -10,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 /** Only the room objective uses this unregistered map. The native device owns its fuse and defuse progress. */
@@ -19,6 +21,12 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
     private static final AreaData WEST=new AreaData(new BlockPos(94,17,65),new BlockPos(97,20,68));
     private final String epoch;
     private boolean issued;
+    boolean defused;
+    private List<AreaData> fullAreas;
+    boolean onMap(){return fullAreas!=null;}
+    void useMap(BotPlayer p){
+        if(fullAreas==null)fullAreas=List.copyOf(p.room.map().getBombAreaData());
+    }
     CompositionC4Entity device;
     private PracticeBomb(ServerPlayer p,String epoch) {
         super(p.m_284548_(),"dust2-practice",SITE);this.epoch=epoch;
@@ -45,13 +53,40 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
             && held.m_41783_()!=null && epoch.equals(held.m_41783_().m_128461_("MineStrikePracticeBomb"))
             && p.body.m_20096_() && checkPlayerIsInBombArea(p);
     }
+    float damage(Vec3 pos,float exposure){
+        double diameter=device.getExplosionRadius()*2.0;
+        double distance=pos.m_82554_(device.m_20182_());
+        if(distance>=diameter)return 0;
+        double impact=(1-distance/diameter)*exposure;
+        return (int)((impact*impact+impact)*3.5*diameter+1);
+    }
+    float damage(TestBot bot){
+        return damage(bot.m_20182_(),Explosion.m_46064_(device.m_20182_(),bot));
+    }
+    private void settleBlast(){
+        Vec3 at=device.m_20182_();
+        double size=device.getExplosionRadius()*2.0;
+        var level=device.m_9236_();
+        for(var b:level.m_6443_(TestBot.class,device.m_20191_().m_82400_(size),
+                bot->bot.m_6084_()&&bot.player!=null&&epoch.equals(bot.player.room.epoch()))){
+            float loss=damage(b);
+            if(loss<=0)continue;
+            float before=b.m_21223_();
+            b.m_6469_(b.m_269291_().m_269093_(null),loss);
+            BotMod.LOG.info("[bot-blast] {} distance={} hp={} -> {}",b.m_19879_(),at.m_82554_(b.m_20182_()),before,b.m_21223_());
+        }
+    }
     void plant(BotPlayer p) {
         if(!canPlant(p))throw new IllegalStateException("安装条件失效");
-        plantedSite=WEST.isPlayerInArea(p)?"W":"S";
+        plantedSite=fullAreas==null?(WEST.isPlayerInArea(p)?"W":"S"):DustMap.get().cell(p.m_20182_());
         var planted=new CompositionC4Entity(p.m_9236_(),p.m_20185_(),p.m_20186_()+.25,p.m_20189_(),p,this) {
             @Override public void m_8119_() {
-                if(!isDeleting() && getFuse()<=1) { m_146870_();return; }
+                if(!isDeleting() && getFuse()<=1) {
+                    if(onMap()&&!defused)settleBlast();
+                    m_146870_();return;
+                }
                 super.m_8119_();
+                if(getState().name().equals("DEFUSED"))PracticeBomb.this.defused=true;
             }
         };
         try {
@@ -79,13 +114,14 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
         if(r!=null&&r.device!=null)r.device.m_146870_();
     }
     @Override public void setBombEntity(BlastBombEntity value) {
+        if(value==null&&device!=null&&device.getState().name().equals("DEFUSED"))defused=true;
         device=(CompositionC4Entity)value;
         if(value==null)issued=false;
     }
     @Override public PracticeBomb getMap(){return this;}
     @Override public BlastBombState blastState(){return device==null?BlastBombState.NONE:device.getState();}
-    @Override public boolean checkPlayerIsInBombArea(Player p){return SITE.isPlayerInArea(p)||WEST.isPlayerInArea(p);}
-    @Override public List<AreaData> getBombAreaData(){return List.of(SITE,WEST);}
+    @Override public boolean checkPlayerIsInBombArea(Player p){return fullAreas==null?SITE.isPlayerInArea(p)||WEST.isPlayerInArea(p):fullAreas.stream().anyMatch(a->a.isPlayerInArea(p));}
+    @Override public List<AreaData> getBombAreaData(){return fullAreas==null?List.of(SITE,WEST):fullAreas;}
     @Override public boolean checkCanPlacingBombs(String team){return "t".equals(team);}
     @Override public String getGameType(){return "practice";}
     @Override public boolean victoryGoal(){return false;}

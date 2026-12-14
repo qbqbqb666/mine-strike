@@ -24,12 +24,15 @@ public final class TestSessions {
     private static final Map<UUID,State> PLAYERS=new HashMap<>();
     public static State get(ServerPlayer p) { return p instanceof BotPlayer bot ? (bot.attached?bot.room:null) : PLAYERS.get(p.m_20148_()); }
     public static boolean active(ServerPlayer p) { return get(p)!=null; }
+    static boolean otherTester(ServerPlayer p,CSGameMap map){
+        return PLAYERS.entrySet().stream().anyMatch(e->e.getValue().map()==map&&!e.getKey().equals(p.m_20148_()));
+    }
     public static boolean busy(CSGameMap map) { return PLAYERS.values().stream().anyMatch(s->s.map()==map); }
     public static boolean busyWorld(ServerLevel level) { return PLAYERS.values().stream().anyMatch(s->s.map().getServerLevel()==level); }
     public static CombatSettings settings(ServerPlayer p) { State s=get(p);return s==null?null:s.settings(); }
     public static String team(LivingEntity entity) {
         if(entity instanceof TestBot bot)return bot.team();
-        if(entity instanceof ServerPlayer p) { State s=get(p);return s==null?"":s.team(); }
+        if(entity instanceof ServerPlayer p) { if(DustDemo.watching(p))return "";State s=get(p);return s==null?"":s.team(); }
         return "";
     }
     public static void message(ServerPlayer p,String text) { p.m_213846_(Component.m_237113_(text)); }
@@ -59,6 +62,7 @@ public final class TestSessions {
     }
     public static boolean canPickup(Entity entity, net.minecraft.world.entity.player.Player player) {
         if (!(player instanceof ServerPlayer server)) return true;
+        if(DustDemo.watching(server))return false;
         State state = get(server);
         String epoch = entity.getPersistentData().m_128461_("MineStrikeTestSession");
         if(state!=null && !"t".equals(state.team())) {
@@ -90,8 +94,10 @@ public final class TestSessions {
         return p.m_9236_().m_7654_().m_129843_(LevelResource.f_78182_)
             .resolve("mine-strike-data/bot-test-snapshots").resolve(p.m_20148_()+".dat");
     }
-    public static void enter(ServerPlayer p) {
+    public static void enter(ServerPlayer p) { enter(p,false); }
+    static void enter(ServerPlayer p,boolean spectator) {
         if(active(p)) { exit(p);return; }
+        if(DustDemo.busy(p.m_284548_())){message(p,"Dust2 正在运行独立演示");return;}
         CSGameMap m=dust(p);
         if(m==null||m.isStart||MapBaseline.busy(m)) { message(p,"请在Dust2存档、正式比赛未开始且地图空闲时进入测试。");return; }
         if(Files.exists(snapshot(p))) { recover(p);message(p,"已恢复上次测试快照，请再次进入。");return; }
@@ -116,6 +122,7 @@ public final class TestSessions {
             try { NbtIo.m_128944_(data,temp.toFile());Files.move(temp,file,StandardCopyOption.ATOMIC_MOVE); }
             finally { Files.deleteIfExists(temp); }
             PLAYERS.put(p.m_20148_(),new State(m,combat,file,side,roomEpoch(m),new HashMap<>()));
+            if(spectator)return;
             p.m_143403_(GameType.SURVIVAL);
             // Keep the held gun available for /csbot add; test-only changes are restored from disk.
             for(int i=0;i<p.m_150109_().m_6643_();i++)
@@ -138,6 +145,7 @@ public final class TestSessions {
     }
     public static void switchTeam(ServerPlayer p,String side) {
         State s=get(p);if(s==null||!(side.equals("t")||side.equals("ct")))return;
+        if(DustDemo.watching(p))return;
         if (side.equals(s.team())) { sync(p); return; }
         if("t".equals(s.team())) PracticeBomb.dropCarried(p);
         PLAYERS.put(p.m_20148_(),new State(s.map(),s.settings(),s.snapshot(),side,s.epoch(),s.shops()));
@@ -151,6 +159,7 @@ public final class TestSessions {
         }
     }
     public static void exit(ServerPlayer p) {
+        DustDemo.leave(p);
         sentRosters.remove(p.m_20148_());
         PracticeBomb.dropCarried(p);
         State s=PLAYERS.remove(p.m_20148_());
@@ -201,7 +210,7 @@ public final class TestSessions {
         shop.syncShopData(p);
     }
     public static void removeOwned(ServerPlayer p) { removeOwned(p, null); }
-    private static void removeOwned(ServerPlayer p, String closingEpoch) {
+    static void removeOwned(ServerPlayer p, String closingEpoch) {
         for(ServerLevel l:p.m_9236_().m_7654_().m_129785_()) {
             List<Entity> remove=new ArrayList<>();
             for(Entity e:l.m_8583_())if((e instanceof TestBot bot&&p.m_20148_().equals(bot.owner))

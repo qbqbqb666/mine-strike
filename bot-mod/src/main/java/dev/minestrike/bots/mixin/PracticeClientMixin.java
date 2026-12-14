@@ -35,7 +35,7 @@ public final class PracticeClientMixin {
         @Redirect(method="onInspectPress",at=@At(value="FIELD",target="Lcom/phasetranscrystal/blockoffensive/client/data/CSClientData;isStart:Z"))
         private static boolean playing() { return BotClient.active || CSClientData.isStart; }
         @Redirect(method="onInspectPress",at=@At(value="FIELD",target="Lcom/phasetranscrystal/blockoffensive/client/data/CSClientData;canOpenShop:Z"))
-        private static boolean buying() { return BotClient.active || CSClientData.canOpenShop; }
+        private static boolean buying() { return BotClient.active?!BotClient.watching():CSClientData.canOpenShop; }
         @Redirect(method="onInspectPress",at=@At(value="FIELD",target="Lcom/phasetranscrystal/blockoffensive/client/data/CSClientData;currentMapSupportShop:Z"))
         private static boolean shopMap() { return BotClient.active || CSClientData.currentMapSupportShop; }
     }
@@ -50,12 +50,13 @@ public final class PracticeClientMixin {
     public static abstract class Radar {
         @Inject(method="hidden(Ljava/util/UUID;)Z",at=@At("HEAD"),cancellable=true)
         private static void practicePlayers(java.util.UUID id, CallbackInfoReturnable<Boolean> ci) {
-            if (BotClient.active) ci.setReturnValue(BotClient.game.getPlayerTeam(id).filter(BotClient.team::equals).isEmpty());
+            if (BotClient.watching())ci.setReturnValue(false);
+            else if (BotClient.active) ci.setReturnValue(BotClient.game.getPlayerTeam(id).filter(BotClient.team::equals).isEmpty());
         }
         @Inject(method="hidden(Lnet/minecraft/world/entity/Entity;)Z",at=@At("HEAD"),cancellable=true)
         private static void practiceBots(net.minecraft.world.entity.Entity entity, CallbackInfoReturnable<Boolean> ci) {
             if (BotClient.active && entity instanceof dev.minestrike.bots.TestBot bot)
-                ci.setReturnValue(!BotClient.team.equals(bot.team()));
+                ci.setReturnValue(!BotClient.watching()&&!BotClient.team.equals(bot.team()));
         }
     }
 

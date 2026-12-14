@@ -151,24 +151,62 @@ final class BotActions {
         Vec3 d=point.m_82546_(bot.m_146892_());
         rotate((float)Math.toDegrees(Math.atan2(d.f_82481_,d.f_82479_))-90,(float)-Math.toDegrees(Math.atan2(d.f_82480_,Math.hypot(d.f_82479_,d.f_82481_))));
     }
+    boolean looking;
+    void turn(Vec3 point,float limit) {
+        looking=true;
+        Vec3 d=point.m_82546_(bot.m_146892_());
+        double horizontal=Math.hypot(d.f_82479_,d.f_82481_);
+        if(horizontal<.1)return;
+        float yaw=bot.m_146908_(),pitch=bot.m_146909_();
+        double delta=Math.IEEEremainder(Math.toDegrees(Math.atan2(d.f_82481_,d.f_82479_))-90-yaw,360);
+        double tilt=-Math.toDegrees(Math.atan2(d.f_82480_,horizontal))-pitch;
+        rotate(yaw+(float)Math.max(-limit,Math.min(limit,delta)),pitch+(float)Math.max(-limit,Math.min(limit,tilt)));
+    }
     void prime(Vec3 point) {
         require(p.m_21205_().m_41720_() instanceof CounterStrikeGrenadeItem && !p.m_36335_().m_41519_(p.m_21205_().m_41720_()),"需要可用投掷物");
-        require(RouteGraph.inside(point.f_82479_,point.f_82480_,point.f_82481_),"目标超出测试区域");
+        require(inside(point),"目标超出测试区域");
         tracked=null;throwPoint=point;face(point);prepared=p.m_21205_();
     }
     boolean preparing(){return !prepared.m_41619_();}
     int planting(){return plantTicks;}
     boolean defusing(){return defusing;}
     boolean knifePending(){return knifeAction!=null;}
+    private boolean inside(Vec3 p){
+        return bot.brain!=null&&bot.brain.dust!=null ? bot.brain.dust.map.bounds.contains(p)
+            : RouteGraph.inside(p.f_82479_,p.f_82480_,p.f_82481_);
+    }
+    boolean nearby(Vec3 point,double limit){
+        if(!inside(point)||point.m_82557_(bot.m_20182_())>limit*limit)return false;
+        var path=bot.m_21573_().m_26524_(point.f_82479_,point.f_82480_,point.f_82481_,0);
+        if(path==null||!path.m_77403_()||path.m_77398_()>limit+2||!bot.within(path))return false;
+        stopMove();
+        if(!bot.m_21573_().m_26536_(path,1))return false;
+        destination=point;arriveBy=bot.f_19797_+36;
+        routeReceipt=new RouteReceipt(routeReceipt.request()+1,RouteState.MOVING);
+        return true;
+    }
     long navigate(Vec3 point){
         stopMove();
         long request=routeReceipt.request()+1;
         routeReceipt=new RouteReceipt(request,RouteState.UNREACHABLE);
-        require(RouteGraph.inside(point.f_82479_,point.f_82480_,point.f_82481_),"超出测试区域");
+        require(inside(point),"超出测试区域");
         var path=bot.m_21573_().m_26524_(point.f_82479_,point.f_82480_,point.f_82481_,0);
         require(path!=null&&path.m_77403_()&&bot.within(path)&&bot.m_21573_().m_26536_(path,1),"测试点不可达");
         destination=point;arriveBy=bot.f_19797_+200;
         routeReceipt=new RouteReceipt(request,RouteState.MOVING);return request;
+    }
+    void stepTo(Vec3 point){
+        Vec3 here=bot.m_20182_();
+        turn(new Vec3(point.f_82479_,bot.m_146892_().f_82480_,point.f_82481_),28);
+        double yaw=Math.toRadians(bot.m_146908_());
+        Vec3 v=bot.m_20184_();
+        double lead=bot.m_20096_()?1:3;
+        double x=point.f_82479_-here.f_82479_-v.f_82479_*lead;
+        double z=point.f_82481_-here.f_82481_-v.f_82481_*lead;
+        double power=Math.min(1.8,.68/Math.max(.01,Math.hypot(x,z)));
+        step=new Vec3(x*Math.cos(yaw)+z*Math.sin(yaw),0,z*Math.cos(yaw)-x*Math.sin(yaw)).m_82490_(power);
+        steps=2;
+        if(point.f_82480_-here.f_82480_>.6&&bot.m_20096_()&&here.m_82557_(point)<3)bot.jumpNow();
     }
     void stopMove(){
         if(destination!=null)routeReceipt=new RouteReceipt(routeReceipt.request(),RouteState.CANCELLED);
@@ -190,7 +228,7 @@ final class BotActions {
             double speed=MatchMovement.speed(bot.m_21133_(Attributes.f_22279_)*p.m_150110_().m_35947_()/bot.m_21051_(Attributes.f_22279_).m_22115_(),0);
             Vec3 desired=MatchMovement.target(direction,bot.m_146908_(),speed,friction);
             Vec3 next=bot.m_20182_().m_82549_(desired);
-            if(!RouteGraph.inside(next.f_82479_,next.f_82480_,next.f_82481_)){stopMove();last="已到测试边界";bot.vanillaTravel(Vec3.f_82478_);return true;}
+            if(!inside(next)){stopMove();last="已到测试边界";bot.vanillaTravel(Vec3.f_82478_);return true;}
             bot.m_20256_(motion.move(bot.m_20184_(),desired));bot.vanillaTravel(Vec3.f_82478_);
             motion.finish(bot.m_20184_(),friction);
         } else bot.vanillaTravel(direction);
@@ -310,7 +348,7 @@ final class BotActions {
         var r=PracticeBomb.room(p);
         switch(action) {
             case "take" -> {r.issue(p);return "已领取房间 C4";}
-            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在测试点 S 或 W 落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();return "安装中";}
+            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在当前房间合法包区落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();return "安装中";}
             case "defuse" -> {r.defuse(p);defusing=true;return "拆除中";}
             case "cancel" -> {cancelUse();return "已取消";}
             default -> throw new IllegalArgumentException("take/plant/defuse/cancel");

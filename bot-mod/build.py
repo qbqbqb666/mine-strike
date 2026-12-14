@@ -15,6 +15,7 @@ if classes.exists(): shutil.rmtree(classes)
 classes.mkdir(parents=True)
 subprocess.run(['javac', '--release', '17', '-encoding', 'UTF-8', '-proc:none', '-cp', cp,
                 '-d', str(classes), *map(str, sorted((root/'src/main/java').rglob('*.java')))], check=True)
+shutil.copyfile(root/'maps/dust2/Dust2-区域与功能点.json', classes/'minestrike-bots-dust2.json')
 output = root/'build/libs/mine-strike-bots-0.1.0.jar'
 output.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as z:

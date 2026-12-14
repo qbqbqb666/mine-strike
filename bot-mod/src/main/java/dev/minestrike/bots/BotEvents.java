@@ -21,6 +21,10 @@ import java.util.*;
 public final class BotEvents {
     @SubscribeEvent public static void commands(RegisterCommandsEvent e) {
         var root=Commands.m_82127_("csbot");
+        var demo=Commands.m_82127_("demo").executes(c->DustDemo.command(c.getSource().m_81375_(),""));
+        for(String op:List.of("easy","normal","hard","status","stop"))
+            demo.then(Commands.m_82127_(op).executes(c->DustDemo.command(c.getSource().m_81375_(),op)));
+        root.then(demo);
         for(String action:List.of("enter","exit","add","move","shoot","clear","status"))
             root.then(Commands.m_82127_(action).executes(c->run(c.getSource().m_81375_(),action)));
         root.then(Commands.m_82127_("actions").executes(c->{
@@ -28,6 +32,7 @@ public final class BotEvents {
         }));
         root.then(Commands.m_82127_("act").then(Commands.m_82129_("action",com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes(c->{
             ServerPlayer p=c.getSource().m_81375_();
+            if(DustDemo.watching(p))return 0;
             TestBot b=TestSessions.active(p)?target(p):null;
             if(b==null){TestSessions.message(p,"请在测试房间对准本人 bot");return 0;}
             try{
@@ -48,6 +53,9 @@ public final class BotEvents {
         e.getDispatcher().register(root.then(team));
     }
     private static int run(ServerPlayer p,String action) {
+        if(DustDemo.watching(p)&&!action.equals("exit")&&!action.equals("status")){
+            TestSessions.message(p,"演示中，使用 /csbot demo stop 退出");return 0;
+        }
         if(action.equals("enter")) { TestSessions.enter(p);return 1; }
         if(action.equals("exit")) { TestSessions.exit(p);return 1; }
         if(!TestSessions.active(p)) { TestSessions.message(p,"请先通过F6第三入口进入人机测试。");return 0; }
@@ -90,7 +98,7 @@ public final class BotEvents {
     @SubscribeEvent public static void changed(PlayerEvent.PlayerChangedDimensionEvent e) { if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))TestSessions.exit(p); }
     @SubscribeEvent public static void stopping(ServerStoppingEvent e) { TeamDispatch.clear();TestSessions.stop(e.getServer()); }
     @SubscribeEvent public static void rosters(TickEvent.ServerTickEvent e) {
-        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) {TestSessions.syncRosters(e.getServer());TeamDispatch.tick(e.getServer());}
+        if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) {TestSessions.syncRosters(e.getServer());TeamDispatch.tick(e.getServer());DustDemo.tickAll();}
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if(e.phase==TickEvent.Phase.END&&e.player instanceof ServerPlayer p&&TestSessions.active(p)) {
@@ -110,6 +118,23 @@ public final class BotEvents {
         String b=TestSessions.team(e.getEntity());
         if((attacker instanceof TestBot||attacker instanceof BotPlayer)&&b.isEmpty())e.setCanceled(true);
         else if(!a.isEmpty()&&a.equals(b))e.setCanceled(true);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void step(VanillaGameEvent e){
+        if(e.getVanillaEvent()!=net.minecraft.world.level.gameevent.GameEvent.f_157785_
+                ||!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel level)
+                ||!(e.getCause() instanceof LivingEntity actor)||actor.m_6144_()||actor.m_20067_())return;
+        String side=TestSessions.team(actor);
+        if(side.isEmpty())return;
+        Vec3 origin=e.getEventPosition();
+        for(var listener:level.m_6443_(TestBot.class,new AABB(origin,origin).m_82400_(16),
+                b->b.brain!=null&&b.brain.enabled&&!side.equals(b.team())))
+            listener.brain.hear(actor,origin);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void damaged(LivingDamageEvent e) {
+        if(e.getAmount()<=0||!(e.getEntity() instanceof TestBot bot)||bot.brain==null)return;
+        Entity source=e.getSource().m_7639_();
+        if(source instanceof BotPlayer actor)source=actor.body;
+        if(source instanceof LivingEntity other)bot.brain.hitFrom(other);
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void death(LivingDeathEvent e) {
         if(e.getEntity() instanceof ServerPlayer p&&TestSessions.active(p))e.setCanceled(true);

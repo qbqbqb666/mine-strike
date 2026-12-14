@@ -21,6 +21,7 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid=BotMod.ID,value=Dist.CLIENT)
 public final class BotClient {
     public static boolean active;
+    public static boolean watching(){return active&&team.equals("sp");}
     public static String team="";
     public static final ThreadLocal<Boolean> BOT_ARMOR=ThreadLocal.withInitial(()->false);
     public static FPSMClientGlobalData game, lobbyGame;
@@ -39,7 +40,7 @@ public final class BotClient {
             game.setCurrentGameType("cs");
             game.setCurrentMap("dust2");
             game.setCurrentTeam(state.team());
-            ExpandedShopClient.practice(state.team());
+            ExpandedShopClient.practice(state.team().equals("sp")?"":state.team());
         } else {
             clear();
         }
@@ -73,7 +74,7 @@ public final class BotClient {
     }
     @SubscribeEvent public static void keys(InputEvent.Key e) {
         var mc = Minecraft.m_91087_();
-        if (active && mc.f_91074_ != null && mc.f_91080_ == null
+        if (active && !watching() && mc.f_91074_ != null && mc.f_91080_ == null
                 && e.getAction() == GLFW.GLFW_PRESS && e.getKey() == GLFW.GLFW_KEY_M) {
             openTeams = true;
             SkinNetwork.CHANNEL.sendToServer(new SkinNetwork.Request(false, "{}"));

@@ -59,9 +59,10 @@ public final class TestBot extends PathfinderMob {
         m_20260_(value);m_20124_(pose);player.m_20124_(pose);
     }
     public String team() { return f_19804_.m_135370_(CT)?"ct":"t"; }
-    public void setup(ServerPlayer p,ItemStack gun) {
+    public void setup(ServerPlayer p,ItemStack gun) {setup(p,gun,TestSessions.get(p).team());}
+    void setup(ServerPlayer p,ItemStack gun,String side) {
         var s=TestSessions.get(p);owner=p.m_20148_();combat=s.settings();
-        f_19804_.m_135381_(CT,s.team().equals("ct"));
+        f_19804_.m_135381_(CT,side.equals("ct"));
         m_21051_(Attributes.f_22276_).m_22100_(combat.health());m_21153_((float)combat.health());
         m_20084_(BotPlayer.freeSeat(p));
         player=new BotPlayer(this,p);
@@ -82,7 +83,14 @@ public final class TestBot extends PathfinderMob {
         if(reportDrop&&!brain.carry())brain.droppedOnDeath();
     }
     @Override public void m_8119_() {
+        float yaw=m_146908_(),pitch=m_146909_();
         super.m_8119_();if(m_9236_().f_46443_||!m_6084_())return;
+        if(actions!=null&&actions.looking){
+            actions.looking=false;
+            if(brain.enabled){
+                m_146922_(yaw);m_146926_(pitch);f_20885_=yaw;f_20883_=yaw;
+            }
+        }
         var server=m_9236_().m_7654_();ServerPlayer p=owner==null?null:server.m_6846_().m_11259_(owner);
         if(p==null||!TestSessions.active(p)||p.m_9236_()!=m_9236_()) { m_146870_();return; }
         if(combat==null)combat=TestSessions.settings(p);
@@ -152,7 +160,9 @@ public final class TestBot extends PathfinderMob {
         else if(++stuck>60||m_21573_().m_26571_())fail("受阻，重新选路");
     }
     boolean within(Path path) {
-        for(int i=0;i<path.m_77398_();i++) { var n=path.m_77375_(i);if(!RouteGraph.inside(n.f_77271_+.5,n.f_77272_,n.f_77273_+.5))return false; }
+        for(int i=0;i<path.m_77398_();i++) { var n=path.m_77375_(i);if(brain!=null&&brain.dust!=null){
+                if(!brain.dust.map.bounds.contains(new Vec3(n.f_77271_+.5,n.f_77272_,n.f_77273_+.5)))return false;
+            }else if(!RouteGraph.inside(n.f_77271_+.5,n.f_77272_,n.f_77273_+.5))return false; }
         return true;
     }
     private void fail(String reason) {
@@ -164,6 +174,9 @@ public final class TestBot extends PathfinderMob {
         if(entity==this||!entity.m_6084_()||entity.m_9236_()!=m_9236_())return false;
         String side=TestSessions.team(entity);
         return !side.isEmpty()&&!side.equals(team())&&m_21574_().m_148306_(entity);
+    }
+    static Vec3 aimPoint(LivingEntity target) {
+        return target.m_20182_().m_82520_(0,target.m_20206_()*.65,0);
     }
     private void shootTick() {
         if(!(m_21205_().m_41720_() instanceof IGun gun)) { drawn=ItemStack.f_41583_;return; }
@@ -177,11 +190,11 @@ public final class TestBot extends PathfinderMob {
             double d=m_20280_(e);if(d<closest) { closest=d;targetEntity=e; }
         }
         if(targetEntity==null) { fire="没有可见敌方";operator.aim(false);return; }
-        Vec3 aim=targetEntity.m_20182_().m_82520_(0,targetEntity.m_20206_()*.65,0).m_82546_(m_146892_());
+        Vec3 aim=aimPoint(targetEntity).m_82546_(m_146892_());
         float yaw=(float)(Math.toDegrees(Math.atan2(aim.f_82481_,aim.f_82479_))-90);
         float pitch=(float)-Math.toDegrees(Math.atan2(aim.f_82480_,Math.hypot(aim.f_82479_,aim.f_82481_)));
         m_146922_(yaw);m_146926_(pitch);f_20885_=yaw;f_20883_=yaw;operator.aim(true);
-        if(gun.getCurrentAmmoCount(m_21205_())<=0&&!gun.hasBulletInBarrel(m_21205_())) {
+        if(!PersonalAI.loaded(m_21205_())) {
             if(gun.getDummyAmmoAmount(m_21205_())<=0) { shooting=false;actions.single=false;fire="弹药耗尽";operator.aim(actions.aim);return; }
             operator.reload();fire="换弹";return;
         }

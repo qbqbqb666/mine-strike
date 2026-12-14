@@ -5,9 +5,9 @@ import java.util.function.Consumer;
 
 /** Room-local messages for one seat. All timestamps use server game ticks. */
 final class PersonalOrders {
-    enum Goal { MOVE, GUARD, ESCORT, RECOVER, HANDOFF, PLANT, DEFUSE, ENTRY, CROSS, CLEAR, DENY, FEINT }
+    enum Goal { MOVE, WITHDRAW, GUARD, ESCORT, RECOVER, HANDOFF, PLANT, DEFUSE, ENTRY, CROSS, CLEAR, DENY, FEINT }
     enum Pace { NORMAL, RUSH, QUIET }
-    enum Kind { ASSIGN, CANCEL, INTEL, READY, BUDGET, UTILITY, OBJECTIVE }
+    enum Kind { ASSIGN, CANCEL, INTEL, ASSIST, READY, BUDGET, UTILITY, OBJECTIVE }
     record Order(long version, Goal goal, String node, Pace pace, long deadline) {}
     record Message(String room,String side,UUID recipient,String id,long observed,long expires,Kind kind,
                    long version,Order order,String value,int amount) {}
@@ -18,7 +18,8 @@ final class PersonalOrders {
     long version=-1, intelAt=-1000,readyVersion=-1,readyAt=-1000,utilityAt=-1000,budgetAt=-1;
     String intelNode="",utilityNode="",budget="";
     String objective="",objectiveNode="";
-    long objectiveAt=-1000;
+    long objectiveAt=-1000,assistUntil=-1,assistAt=-1000;
+    String assistNode="";
     int reserve;
     long budgetUntil;
     private long sequence;
@@ -37,10 +38,14 @@ final class PersonalOrders {
                 if(m.version<=version)return false;
                 if(m.kind==Kind.ASSIGN&&(m.order==null||m.order.version!=m.version))return false;
                 finish(now,"cancelled","superseded");
-                version=m.version;order=m.order;readyVersion=-1;
+                version=m.version;order=m.order;readyVersion=-1;assistUntil=-1;
                 if(order!=null)report(now,"accepted",order.goal.name());
             }
             case INTEL -> {if(m.observed<intelAt||now-m.observed>=60)return false;intelAt=m.observed;intelNode=m.value;}
+            case ASSIST -> {
+                if(m.observed<assistAt||version!=m.version||order==null||order.goal!=Goal.GUARD)return false;
+                assistAt=m.observed;assistNode=m.value;assistUntil=m.expires;
+            }
             case OBJECTIVE -> {
                 if(m.observed<objectiveAt||now-m.observed>=60)return false;
                 String[] update=m.value.split("@",2);

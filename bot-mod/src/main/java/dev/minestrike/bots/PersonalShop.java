@@ -4,56 +4,165 @@ import com.phasetranscrystal.blockoffensive.map.shop.ItemType;
 import com.phasetranscrystal.blockoffensive.item.BOItemRegister;
 import com.phasetranscrystal.fpsmatch.core.shop.ShopAction;
 import com.phasetranscrystal.fpsmatch.common.entity.drop.DropType;
+import com.tacz.guns.api.TimelessAPI;
+import com.tacz.guns.api.item.IGun;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.*;
 import java.util.*;
 import java.util.function.Predicate;
 
 final class PersonalShop {
-    record Offer(ItemType type,int index,int cost){}
+    record Offer(ItemType type,int index,int cost,String id,String group){}
+    record BuyCosts(int full,int minimum,int nextFull,int big,int light,boolean main,boolean sniper){}
+    private static final int UNAVAILABLE=1_000_000;
     private final BotPlayer player;
     private final PersonalOrders orders;
+    private final Random random=new Random();
     private final Set<Offer> rejected=new HashSet<>();
     private final List<Offer> purchases=new ArrayList<>();
+    private final Deque<Offer> cart=new ArrayDeque<>();
     private long window=-1;
+    private boolean planned;
+
     PersonalShop(BotPlayer player,PersonalOrders orders){this.player=player;this.orders=orders;}
-    private Offer cheapest(ItemType type,Predicate<ItemStack> match){
+    private static String id(ItemStack s){
+        return s.m_41720_() instanceof IGun g?BotEquipment.base(g.getGunId(s).toString()):PersonalAI.itemId(s);
+    }
+    private final Map<String,Integer> values=new HashMap<>();
+    int value(ItemStack stack){
+        if(!(stack.m_41720_() instanceof IGun gun))return 0;
+        if(gun.getCurrentAmmoCount(stack)==0&&!gun.hasBulletInBarrel(stack)&&gun.getDummyAmmoAmount(stack)==0)return 0;
+        return values.computeIfAbsent(id(stack),key->{
+            for(String team:List.of("ct","t")){
+                var shop=player.room.map().getShop(team).orElse(null);
+                if(shop==null)continue;
+                for(var column:shop.getDefaultShopDataMap().values())for(var slot:column){
+                    var item=slot.process();
+                    if(item.m_41720_() instanceof IGun&&id(item).equals(key)){
+                        int bonus=switch(group(item)){case "rifle" -> 900;case "big" -> 500;default -> 0;};
+                        return Math.max(1,slot.getCost()+bonus);
+                    }
+                }
+            }
+            return 0;
+        });
+    }
+    static String group(ItemStack s){
+        if(!(s.m_41720_() instanceof IGun g))return "";
+        return switch(id(s)){
+            case "mcs2:cs_awp" -> "big";
+            case "mcs2:cs_ak","mcs2:cs_m4a1s","mcs2:cs_m4a4" -> "rifle";
+            default -> TimelessAPI.getCommonGunIndex(g.getGunId(s)).map(i->i.getType().toLowerCase(Locale.ROOT)).orElse("");
+        };
+    }
+    private List<Offer> offers(ItemType type,Predicate<ItemStack> match){
         var slots=player.shop.getPlayerShopData(player).getShopSlotsByType(type);
-        Offer best=null;
+        List<Offer> result=new ArrayList<>();
         for(int i=0;i<slots.size();i++){
             var slot=slots.get(i);var stack=slot.process();
-            var offer=new Offer(type,i,slot.getCost());
-            if(stack.m_41619_()||slot.isLocked()||!slot.canBuy(Integer.MAX_VALUE)||!match.test(stack)||rejected.contains(offer))continue;
-            if(best==null||offer.cost<best.cost)best=offer;
+            if(stack.m_41619_()||slot.isLocked()||!slot.canBuy(Integer.MAX_VALUE)||!match.test(stack))continue;
+            Offer offer=new Offer(type,i,slot.getCost(),id(stack),type==ItemType.PISTOL?"pistol":group(stack));
+            if(!rejected.contains(offer))result.add(offer);
         }
-        return best;
+        return result;
     }
-    private boolean owns(Predicate<ItemStack> match){
+    private Offer cheapest(ItemType type,Predicate<ItemStack> match){
+        return offers(type,match).stream().min(Comparator.comparingInt(Offer::cost)).orElse(null);
+    }
+    private ItemStack owned(Predicate<ItemStack> match){
         var inv=player.m_150109_();
-        for(int i=0;i<inv.m_6643_();i++)if(!inv.m_8020_(i).m_41619_()&&match.test(inv.m_8020_(i)))return true;
-        return false;
+        for(int i=0;i<inv.m_6643_();i++){
+            var s=inv.m_8020_(i);
+            if(!s.m_41619_()&&match.test(s))return s;
+        }
+        return ItemStack.f_41583_;
     }
-    private static int cost(Offer o){return o==null?0:o.cost;}
-    record BuyCosts(long full,int limitedMinimum,int limitedCap){}
+    private boolean owns(Predicate<ItemStack> match){return !owned(match).m_41619_();}
+    private static boolean vest(ItemStack s){return s.m_41720_() instanceof ArmorItem a&&a.m_40402_()==EquipmentSlot.CHEST;}
+    private List<Offer> mains(){
+        var guns=offers(ItemType.RIFLE,DropType.MAIN_WEAPON.itemMatch()::test);
+        guns.addAll(offers(ItemType.MID_RANK,DropType.MAIN_WEAPON.itemMatch()::test));
+        return guns;
+    }
+    private static int price(List<Offer> guns,String group){
+        return guns.stream().filter(o->group.equals(o.group)).mapToInt(Offer::cost).min().orElse(UNAVAILABLE);
+    }
     BuyCosts buyCosts(){
-        Predicate<ItemStack> main=DropType.MAIN_WEAPON.itemMatch()::test;
-        Predicate<ItemStack> secondary=DropType.SECONDARY_WEAPON.itemMatch()::test;
-        Predicate<ItemStack> chest=s->s.m_41720_() instanceof ArmorItem a&&a.m_40402_()==EquipmentSlot.CHEST;
-        boolean gunMissing=!owns(main),vestMissing=!owns(chest);
-        Offer gun=gunMissing?cheapest(ItemType.RIFLE,main):null;
-        Offer vest=vestMissing?cheapest(ItemType.EQUIPMENT,chest):null;
-        Offer pistol=gunMissing&&!owns(secondary)?cheapest(ItemType.PISTOL,secondary):null;
-        long full=gunMissing&&gun==null||vestMissing&&vest==null?Long.MAX_VALUE:(long)cost(gun)+cost(vest);
-        int minimum=pistol!=null?pistol.cost():vest!=null?vest.cost():Integer.MAX_VALUE;
-        int cap=(int)Math.min(Integer.MAX_VALUE,(long)cost(pistol)+cost(vest));
-        return new BuyCosts(full,minimum,cap);
+        var primary=owned(DropType.MAIN_WEAPON.itemMatch()::test);
+        boolean main=!primary.m_41619_(),sniper=Set.of("big","sniper").contains(group(primary));
+        var guns=mains();
+        var vest=cheapest(ItemType.EQUIPMENT,PersonalShop::vest);
+        int armor=vest==null?UNAVAILABLE:vest.cost;
+        int missing=owns(PersonalShop::vest)?0:armor;
+        var pistol=main||owns(DropType.SECONDARY_WEAPON.itemMatch()::test)?null:
+            cheapest(ItemType.PISTOL,DropType.SECONDARY_WEAPON.itemMatch()::test);
+        int rifle=price(guns,"rifle");
+        return new BuyCosts((main?0:rifle)+missing,pistol!=null?pistol.cost:missing==0?0:missing,
+            rifle+armor,price(guns,"big")+missing,price(guns,"sniper")+missing,main,sniper);
+    }
+    static Offer choose(List<Offer> options,boolean ct,Random rng){
+        String preferred=ct?"mcs2:cs_m4a1s":"mcs2:cs_ak";
+        var standard=options.stream().filter(o->o.id.equals(preferred)).findFirst().orElse(null);
+        if(standard==null||options.size()==1)return options.get(rng.nextInt(options.size()));
+        if(rng.nextInt(100)<70)return standard;
+        var others=options.stream().filter(o->o!=standard).toList();
+        return others.get(rng.nextInt(others.size()));
+    }
+    private Offer pick(List<Offer> options,int limit,boolean full){
+        Map<String,List<Offer>> groups=new LinkedHashMap<>();
+        for(var o:options)if(o.cost<=limit)groups.computeIfAbsent(o.group,k->new ArrayList<>()).add(o);
+        if(orders.budget.equals("sniper")){
+            var pool=groups.getOrDefault("big",groups.get("sniper"));
+            if(pool!=null)return choose(pool,false,random);
+        }
+        boolean ct=player.body.team().equals("ct");
+        if(full&&groups.containsKey("rifle")&&random.nextInt(100)<88)
+            return choose(groups.get("rifle"),ct,random);
+        List<String> types=new ArrayList<>();
+        for(String type:List.of("smg","shotgun","pistol"))
+            if(groups.containsKey(type)&&(!full||!type.equals("pistol")))types.add(type);
+        if(!types.isEmpty())return choose(groups.get(types.get(random.nextInt(types.size()))),ct,random);
+        return full&&groups.containsKey("rifle")?choose(groups.get("rifle"),ct,random):null;
+    }
+    private void plan(int available){
+        planned=true;cart.clear();
+        var primary=owned(DropType.MAIN_WEAPON.itemMatch()::test);
+        var pistol=owned(DropType.SECONDARY_WEAPON.itemMatch()::test);
+        var vest=owns(PersonalShop::vest)?null:cheapest(ItemType.EQUIPMENT,PersonalShop::vest);
+        int left=available-(vest==null?0:vest.cost);
+        boolean full=!orders.budget.equals("limited");
+        if(primary.m_41619_()){
+            var options=mains();
+            full=full&&(orders.budget.equals("sniper")||left>=price(options,"rifle"));
+            if(!full&&pistol.m_41619_()){
+                Offer basic=cheapest(ItemType.PISTOL,DropType.SECONDARY_WEAPON.itemMatch()::test);
+                if(basic!=null&&basic.cost<=available){cart.add(basic);left-=basic.cost;}
+            }else{
+                if(!full){
+                    if(random.nextInt(100)<15)return;
+                    String current=id(pistol);
+                    if(current.equals("mcs2:cs_glock")||current.equals("mcs2:cs_usp"))
+                        options.addAll(offers(ItemType.PISTOL,s->!id(s).equals(current)&&DropType.SECONDARY_WEAPON.itemMatch().test(s)));
+                }
+                var gun=pick(options,left,full);
+                if(gun!=null){cart.add(gun);left-=gun.cost;}
+            }
+        }
+        if(vest!=null&&left>=0)cart.add(vest);
+        if(full&&left>0){
+            Predicate<ItemStack> head=s->s.m_41720_() instanceof ArmorItem a&&a.m_40402_()==EquipmentSlot.HEAD;
+            if(!owns(head)){
+                var helmet=cheapest(ItemType.EQUIPMENT,head);
+                if(helmet!=null&&helmet.cost<=left)cart.add(helmet);
+            }
+        }
     }
     String tick(long now,String utility){
         if(orders.budget.isEmpty()||now>orders.budgetUntil)return "";
-        boolean revised=window!=orders.budgetAt;
-        if(revised){window=orders.budgetAt;rejected.clear();}
-        int money=player.shop.getPlayerShopData(player).getMoney();
-        int available=money-orders.reserve;
+        if(window!=orders.budgetAt){
+            window=orders.budgetAt;rejected.clear();cart.clear();planned=false;
+        }
+        int available=player.shop.getPlayerShopData(player).getMoney()-orders.reserve;
         if(available<0||orders.budget.equals("save")){
             for(int i=purchases.size()-1;i>=0;i--){
                 Offer old=purchases.remove(i);
@@ -65,27 +174,26 @@ final class PersonalShop {
             }
             return "save";
         }
-        Predicate<ItemStack> rifle=DropType.MAIN_WEAPON.itemMatch()::test;
-        Predicate<ItemStack> pistol=DropType.SECONDARY_WEAPON.itemMatch()::test;
-        Predicate<ItemStack> armor=s->s.m_41720_() instanceof ArmorItem a&&a.m_40402_()==EquipmentSlot.CHEST;
-        boolean hasRifle=owns(rifle),hasArmor=owns(armor);
-        Offer gun=hasRifle?null:cheapest(ItemType.RIFLE,rifle);
-        Offer vest=hasArmor?null:cheapest(ItemType.EQUIPMENT,armor);
-        boolean full=(hasRifle||gun!=null)&&(hasArmor||vest!=null)&&cost(gun)+cost(vest)<=available&&!orders.budget.equals("limited");
-        Offer next=null;
-        if(full){
-            next=gun!=null?gun:vest;
-            if(next==null&&!utility.isEmpty()&&!owns(s->PersonalAI.itemId(s).equals(utility)))
+        if(!planned)plan(available);
+        Offer next=cart.poll();
+        if(next==null&&!orders.budget.equals("limited")){
+            if(!utility.isEmpty()&&!owns(s->PersonalAI.itemId(s).equals(utility)))
                 next=cheapest(ItemType.THROWABLE,s->PersonalAI.itemId(s).equals(utility));
             if(next==null&&player.body.team().equals("ct")&&orders.order!=null&&orders.order.goal()==PersonalOrders.Goal.DEFUSE){
                 Predicate<ItemStack> kit=s->s.m_150930_(BOItemRegister.BOMB_DISPOSAL_KIT.get());
                 if(!owns(kit))next=cheapest(ItemType.EQUIPMENT,kit);
             }
-        }else if(!hasRifle&&!owns(pistol))next=cheapest(ItemType.PISTOL,pistol);
-        else if(orders.budget.equals("limited"))next=vest;
-        if(next==null||next.cost>available)return full?"equipped":"save";
-        try{player.transaction(next.type,next.index,ShopAction.BUY);purchases.add(next);return "buy "+next.type+" "+next.index;}
-        catch(IllegalArgumentException ex){rejected.add(next);return "rejected "+next.index;}
+        }
+        if(next==null||next.cost>available)return "equipped";
+        try{
+            player.transaction(next.type,next.index,ShopAction.BUY);
+            purchases.add(next);
+            return "buy "+next.type+" "+next.index+" "+next.id+" "+orders.budget+" left="+player.shop.getPlayerShopData(player).getMoney();
+        }catch(IllegalArgumentException ex){
+            rejected.add(next);
+            if(rejected.size()==1)planned=false;
+            return "rejected "+next.index;
+        }
     }
-    void expire(){purchases.clear();rejected.clear();}
+    void expire(){purchases.clear();rejected.clear();cart.clear();planned=false;}
 }

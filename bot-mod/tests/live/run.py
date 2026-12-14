@@ -26,7 +26,9 @@ def jvm_arguments():
     raise RuntimeError("未找到本 PCL 实例的 Forge 启动记录")
 
 def check():
-    subprocess.run([sys.executable, str(bot/"build.py"), "--libraries", str(libraries)], check=True)
+    installed=sys.argv[1:2]==["--installed"]
+    if not installed:
+        subprocess.run([sys.executable, str(bot/"build.py"), "--libraries", str(libraries)], check=True)
     with tempfile.TemporaryDirectory(dir=bot/"build", prefix="action-check-") as temporary:
         root = Path(temporary)
         game = root/"game"
@@ -36,12 +38,12 @@ def check():
             subprocess.run(["cp","-cR",str(pack/name),str(game/name)],check=True)
         options = game/"options.txt"
         settings = options.read_text()
-        for key, value in {"renderDistance":"5","simulationDistance":"5","pauseOnLostFocus":"false",
+        for key, value in {"renderDistance":"10","simulationDistance":"10","pauseOnLostFocus":"false",
                            "enableVsync":"false","maxFps":"30","fullscreen":"false","tutorialStep":"none"}.items():
             settings = re.sub(r"^"+key+r":.*$",key+":"+value,settings,flags=re.M)
         options.write_text(settings)
         mod = "mine-strike-bots-0.1.0.jar"
-        shutil.copyfile(bot/"build/libs"/mod, game/"mods"/mod)
+        if not installed:shutil.copyfile(bot/"build/libs"/mod, game/"mods"/mod)
         print("Tested bot JAR SHA-256",hashlib.sha256((game/"mods"/mod).read_bytes()).hexdigest(),flush=True)
         classes = root/"classes"
         (classes/"META-INF").mkdir(parents=True)
@@ -70,9 +72,9 @@ def check():
         with (bot/"build/live-launch.log").open("w") as log:
             client=subprocess.Popen(["java",*args],cwd=game,stdout=log,stderr=subprocess.STDOUT)
             try:
-                suites=sys.argv[1:] or ["check_actions","check_decisions","check_interruptions","check_objectives","check_teams"]
+                suites=sys.argv[2 if installed else 1:] or ["check_actions","check_decisions","check_interruptions","check_objectives","check_teams"]
                 for suite in suites:
-                    if suite not in ("check_actions","check_decisions","check_interruptions","check_objectives","check_teams"):raise ValueError(suite)
+                    if suite not in ("check_actions","check_decisions","check_interruptions","check_objectives","check_teams","check_routes","check_dust","check_links","check_round","check_demo","check_demo_long","check_watch","check_awareness","check_coordination","check_economy","check_combat","check_climbs","check_paths","check_tactics","check_endgame","check_cover"):raise ValueError(suite)
                     subprocess.run([sys.executable,"-u",str(tests/(suite+".py")),str(game)],check=True)
             finally:
                 client.terminate()

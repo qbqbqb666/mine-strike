@@ -25,6 +25,7 @@ run_cp=os.pathsep.join([str(tests),str(root/'src/main/resources'),str(root.paren
 subprocess.run(['java','-ea','-cp',run_cp,'BotCoreTest'],cwd=runtime,check=True)
 subprocess.run(['java','-ea','-cp',run_cp,'dev.minestrike.bots.PracticeFlowTest'],cwd=runtime,check=True)
 subprocess.run(['java','-ea','-cp',run_cp,'dev.minestrike.bots.PersonalOrdersTest'],cwd=runtime,check=True)
+subprocess.run(['java','-ea','-cp',run_cp,'dev.minestrike.bots.DustTest'],cwd=runtime,check=True)
 for mode in [[],['--server']]:
     subprocess.run(['java','-ea','-cp',run_cp,'BotMixinTest',*mode],cwd=runtime,check=True)
 jar=root/'build/libs/mine-strike-bots-0.1.0.jar'

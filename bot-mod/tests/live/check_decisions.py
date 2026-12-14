@@ -66,7 +66,7 @@ def decisions():
     run("budget 15000")
     ai("on")
     ai("budget auto 1000 400")
-    s = wait_for("buy vest", lambda s: s["money"] < 15000 and "38" in s["bag"])
+    s = wait_for("buy vest and helmet", lambda s: s["money"] < 15000 and {"38","39"} <= s["bag"].keys())
     balance = s["money"]
     time.sleep(.6)
     assert run("state")["money"] == balance

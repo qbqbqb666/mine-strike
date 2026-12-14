@@ -18,6 +18,7 @@ import java.util.*;
 @Mod("actionroomcheck")
 public class ActionRoomCheck {
     private int warm;
+    private String reachable="";
     private final Map<String,TestBot> bots=new HashMap<>();
     private TestBot current;
     private volatile int clientWalk;
@@ -56,6 +57,14 @@ public class ActionRoomCheck {
         p.f_20885_=p.m_146908_();p.f_20883_=p.m_146908_();
         p.m_146926_((float)-Math.toDegrees(Math.atan2(v.f_82480_,Math.hypot(v.f_82479_,v.f_82481_))));
     }
+    private static Object field(Object obj,String name)throws Exception{
+        var f=obj.getClass().getDeclaredField(name);f.setAccessible(true);return f.get(obj);
+    }
+    private static void ai(TestBot b,String line)throws Exception{
+        var brain=field(b,"brain");
+        var cmd=brain.getClass().getDeclaredMethod("command",String.class);cmd.setAccessible(true);
+        cmd.invoke(brain,"ai "+line);
+    }
     private static ServerPlayer actor(TestBot b)throws Exception {
         var field=TestBot.class.getDeclaredField("player");field.setAccessible(true);return (ServerPlayer)field.get(b);
     }
@@ -76,6 +85,48 @@ public class ActionRoomCheck {
             }
         }
         s.add("entities",entities);
+        s.addProperty("mode",p.f_8941_.m_9290_().name());
+        s.addProperty("active",TestSessions.active(p));s.addProperty("side",TestSessions.team(p));
+        s.addProperty("roomTick",p.m_284548_().m_46467_());
+        s.addProperty("hostHP",p.m_21223_());
+        s.addProperty("hostY",p.m_20186_());
+        s.addProperty("snapshot",Files.isRegularFile(TestSessions.snapshot(p)));
+        var seats=new JsonArray();
+        for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&b.m_6084_()){
+            var a=actor(b);
+            var data=new JsonObject();seats.add(data);
+            data.addProperty("actor",a.m_20148_().toString());data.addProperty("side",b.team());data.addProperty("id",b.m_19879_());
+            var brain=field(b,"brain");
+            data.addProperty("difficulty",String.valueOf(field(brain,"difficulty")));
+            data.addProperty("contact",(Integer)field(brain,"contact"));
+            data.addProperty("waiting",String.valueOf(field(brain,"noticed")));
+            long now=p.m_284548_().m_46467_();
+            data.addProperty("glance",now<(Long)field(brain,"glanceUntil")&&field(brain,"glanceTarget")!=null);
+            data.addProperty("shifting",now<(Long)field(brain,"shiftUntil"));
+            data.addProperty("age",b.f_19797_);
+            data.addProperty("tracking",field(field(b,"actions"),"tracked")!=null);
+            var mail=field(brain,"mail");
+            data.addProperty("intelAt",(Long)field(mail,"intelAt"));
+            data.addProperty("budget",(String)field(mail,"budget"));
+            data.addProperty("reserve",(Integer)field(mail,"reserve"));
+            data.addProperty("vest",!a.m_150109_().m_8020_(38).m_41619_());
+            for(int i=0;i<2;i++){
+                var item=a.m_150109_().m_8020_(i);
+                data.addProperty(i==0?"main":"pistol",item.m_41720_() instanceof IGun gun?gun.getGunId(item).toString():"");
+            }
+            data.addProperty("navigation",b.navigation);
+            data.addProperty("hp",b.m_21223_());data.addProperty("fire",b.fire);
+            data.addProperty("eye",b.m_146892_().f_82480_);data.addProperty("pitch",b.m_146909_());
+            data.addProperty("name",b.m_7755_().getString());data.addProperty("role",TeamDispatch.role(b));
+            data.addProperty("yaw",b.m_146908_());data.addProperty("y",b.m_20186_());
+            data.addProperty("decision",b.decisionStatus());data.addProperty("shooting",b.shooting);
+            data.addProperty("x",b.m_20185_());data.addProperty("z",b.m_20189_());
+            data.addProperty("bag",a.m_150109_().m_36026_(new net.minecraft.nbt.ListTag()).toString());
+            data.addProperty("money",TestSessions.get(a).shop().getPlayerShopData(a).getMoney());
+            data.addProperty("bombs",a.m_150109_().m_18947_(com.phasetranscrystal.blockoffensive.item.BOItemRegister.C4.get()));
+        }
+        s.add("actors",seats);
+        s.addProperty("reachable",reachable);
         var teamSeats=new JsonObject();
         for(var entry:bots.entrySet()){
             var bot=entry.getValue();
@@ -89,6 +140,7 @@ public class ActionRoomCheck {
         if(current!=null){
             var a=actor(current);s.addProperty("id",current.m_19879_());s.addProperty("seat",a.m_20148_().toString());s.addProperty("actor",System.identityHashCode(a));s.addProperty("x",current.m_20185_());s.addProperty("y",current.m_20186_());s.addProperty("z",current.m_20189_());s.addProperty("yaw",current.m_146908_());s.addProperty("height",current.m_20206_());s.addProperty("crouching",current.m_6047_());s.addProperty("hp",current.m_21223_());
             var room=TestSessions.get(a);
+            s.addProperty("reloading",com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(current).getSynReloadState().getStateType().isReloading());
             s.addProperty("decision",current.decisionStatus());s.addProperty("tick",current.m_9236_().m_46467_());s.addProperty("shooting",current.shooting);s.addProperty("money",room==null?-1:room.shop().getPlayerShopData(a).getMoney());s.addProperty("fire",current.fire);s.addProperty("held",a.m_150109_().f_35977_);var bag=new JsonObject();
             for(int i=0;i<a.m_150109_().m_6643_();i++){var item=a.m_150109_().m_8020_(i);if(!item.m_41619_())bag.add(""+i,stack(item));}s.add("bag",bag);
         }
@@ -97,6 +149,124 @@ public class ActionRoomCheck {
     private int run(ServerPlayer p,String line)throws Exception{
         var v=line.split(" ");
         switch(v[0]){
+            case "demo","clear","add" -> {return command(p,line);}
+            case "demo-standoff" -> {
+                if(!p.m_5833_())return 0;
+                Set<TestBot> placed=new HashSet<>();
+                for(int i=1;i<v.length;i+=4){
+                    var b=(TestBot)p.m_9236_().m_6815_(Integer.parseInt(v[i]));
+                    placed.add(b);
+                    var actions=field(b,"actions");
+                    var stop=actions.getClass().getDeclaredMethod("stopMove");
+                    stop.setAccessible(true);stop.invoke(actions);
+                    float yaw=b.team().equals("t")?180:0;
+                    b.m_7678_(Double.parseDouble(v[i+1]),Double.parseDouble(v[i+2]),Double.parseDouble(v[i+3]),yaw,0);
+                    b.f_20885_=yaw;b.f_20883_=yaw;
+                    b.m_20256_(Vec3.f_82478_);
+                    b.m_20331_(true);
+                }
+                int slot=0;
+                for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&!placed.contains(b)){
+                    ai(b,"off");
+                    b.m_7678_(-.5+2*(slot%4),18,32.5+2*(slot/4),0,0);
+                    slot++;
+                }
+                return 1;
+            }
+            case "demo-pair" -> {
+                if(!p.m_5833_())return 0;
+                TestBot subject=(TestBot)p.m_9236_().m_6815_(Integer.parseInt(v[1]));
+                TestBot visitor=(TestBot)p.m_9236_().m_6815_(Integer.parseInt(v[2]));
+                for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&b!=subject)ai(b,"off");
+                var actions=field(subject,"actions");
+                var stop=actions.getClass().getDeclaredMethod("stopMove");
+                stop.setAccessible(true);stop.invoke(actions);
+                var brain=field(subject,"brain");
+                var dirty=brain.getClass().getDeclaredField("dirty");
+                dirty.setAccessible(true);dirty.setBoolean(brain,true);
+                subject.m_7678_(105.5,18,66.5,-90,0);
+                subject.f_20885_=-90;subject.f_20883_=-90;
+                subject.m_20256_(Vec3.f_82478_);
+                if(v[3].equals("cover")){
+                    visitor.m_21051_(net.minecraft.world.entity.ai.attributes.Attributes.f_22276_).m_22100_(1000);
+                    visitor.m_21153_(1000);
+                }
+                visitor.m_7678_(v[3].equals("rear")?100.5:109.5,18,66.5,-90,0);
+                visitor.m_20256_(Vec3.f_82478_);
+                if(v[3].equals("rear"))return subject.m_6469_(p.m_269291_().m_269396_(visitor),2f)?1:0;
+                return 1;
+            }
+            case "check-view" -> {
+                var bot=(TestBot)p.m_9236_().m_6815_(Integer.parseInt(v[1]));
+                Vec3 target=new Vec3(Double.parseDouble(v[2]),Double.parseDouble(v[3]),Double.parseDouble(v[4]));
+                var ray=new net.minecraft.world.level.ClipContext(bot.m_146892_(),target,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,bot);
+                reachable=p.m_9236_().m_45547_(ray).m_6662_().name();
+                return 1;
+            }
+            case "hit-from-host" -> {
+                boolean hit=current.m_6469_(p.m_269291_().m_269075_(p),2f);
+                current.m_20256_(Vec3.f_82478_);
+                return hit?1:0;
+            }
+            case "test-report","test-intel" -> {
+                var rooms=TeamDispatch.class.getDeclaredField("rooms");rooms.setAccessible(true);
+                var room=((Map<?,?>)rooms.get(null)).get(TestSessions.get(p).epoch());
+                var dust=field(room,"dust");
+                if(v[0].equals("test-intel")){
+                    var intel=dust.getClass().getDeclaredMethod("intel",String.class,String.class,UUID.class);
+                    intel.setAccessible(true);intel.invoke(dust,"ct",v[1],p.m_20148_());
+                }else{
+                    var report=dust.getClass().getDeclaredMethod("report",String.class,int.class,String.class,UUID.class,long.class);
+                    report.setAccessible(true);
+                    report.invoke(dust,"ct",bots.get(v[1]).m_19879_(),v[2],bots.get("c0").m_20148_(),p.m_284548_().m_46467_());
+                }
+                return 1;
+            }
+            case "test-reassign" -> {
+                ai(current,"intel E");
+                ai(current,"order 2 move E");
+                return 1;
+            }
+            case "test-help" -> {
+                Object brain=field(current,"brain");
+                var report=brain.getClass().getDeclaredMethod("report",String.class,String.class);
+                report.setAccessible(true);report.invoke(brain,"assist-request",v[1]);
+                return 1;
+            }
+            case "test-disable" -> {ai(current,"off");return 1;}
+            case "ray" -> {
+                Vec3 from=new Vec3(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]));
+                Vec3 to=new Vec3(Double.parseDouble(v[4]),Double.parseDouble(v[5]),Double.parseDouble(v[6]));
+                var ray=new net.minecraft.world.level.ClipContext(from,to,net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,p);
+                reachable=p.m_9236_().m_45547_(ray).m_6662_().name();
+                return 1;
+            }
+            case "short-clock" -> {
+                var rooms=TeamDispatch.class.getDeclaredField("rooms");rooms.setAccessible(true);
+                var sim=((Map<?,?>)rooms.get(null)).get(TestSessions.get(p).epoch());
+                var field=sim.getClass().getDeclaredField("dust");field.setAccessible(true);
+                var round=field.get(sim);
+                var end=round.getClass().getDeclaredField("end");end.setAccessible(true);
+                end.setLong(round,p.m_284548_().m_46467_()+Long.parseLong(v[1]));
+                return 1;
+            }
+            case "end-demo-side" -> {
+                if(!p.m_5833_()||!TestSessions.active(p))return 0;
+                List<TestBot> victims=new ArrayList<>();
+                for(var e:p.m_284548_().m_8583_())if(e instanceof TestBot b&&b.m_6084_()){
+                    var inv=actor(b).m_150109_();
+                    for(int i=0;i<inv.m_6643_();i++){
+                        var stack=inv.m_8020_(i);
+                        if(!stack.m_41619_()&&!stack.m_150930_(com.phasetranscrystal.blockoffensive.item.BOItemRegister.C4.get()))
+                            stack.m_41784_().m_128359_("BenchStamp",b.m_7755_().getString());
+                    }
+                    if(b.team().equals(v[1]))victims.add(b);
+                }
+                for(var b:victims)b.m_6074_();
+                return 1;
+            }
             case "team" -> {return command(p,line);}
             case "human-defuse" -> {
                 for(var entity:p.m_284548_().m_8583_())if(entity instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity d){
@@ -111,6 +281,43 @@ public class ActionRoomCheck {
                 var room=TestSessions.get(p);var gun=room.map().getShop(room.team()).orElseThrow().getDefaultShopSlotListByType("RIFLE").get(1).process();
                 p.m_8061_(EquipmentSlot.MAINHAND,gun);var before=new HashSet<>(bots.values());int result=command(p,"add");if(result!=1)return 0;
                 current=p.m_9236_().m_6443_(TestBot.class,p.m_20191_().m_82400_(4),b->!before.contains(b)).get(0);bots.put(v[1],current);return 1;
+            }
+            case "check-links" -> {
+                Vec3 start=current.m_20182_();boolean ground=current.m_20096_();
+                var results=new StringBuilder();
+                try{
+                    current.m_7678_(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),0,0);
+                    current.m_6853_(true);
+                    for(int i=4;i<v.length;i+=3){
+                        var route=current.m_21573_().m_26524_(Double.parseDouble(v[i]),Double.parseDouble(v[i+1]),Double.parseDouble(v[i+2]),0);
+                        results.append(route!=null&&route.m_77403_()?'1':'0');
+                    }
+                    reachable=results.toString();
+                }finally{
+                    current.m_7678_(start.f_82479_,start.f_82480_,start.f_82481_,0,0);
+                    current.m_6853_(ground);
+                }
+                return 1;
+            }
+            case "guard-cell" -> {
+                ai(current,"on");
+                ai(current,"order 1 guard "+v[1]);
+                var mail=field(field(current,"brain"),"mail");
+                var order=field(mail,"order");
+                var ctor=order.getClass().getDeclaredConstructors()[0];
+                ctor.setAccessible(true);
+                var target=mail.getClass().getDeclaredField("order");
+                target.setAccessible(true);
+                target.set(mail,ctor.newInstance(1L,field(order,"goal"),v[2],field(order,"pace"),field(order,"deadline")));
+                return 1;
+            }
+            case "order-node" -> {
+                var field=TestBot.class.getDeclaredField("brain");field.setAccessible(true);
+                var ai=field.get(current);
+                var cmd=ai.getClass().getDeclaredMethod("command",String.class);cmd.setAccessible(true);
+                cmd.invoke(ai,"ai on");
+                cmd.invoke(ai,"ai order "+v[1]+" MOVE "+v[2]+" normal 1800");
+                return 1;
             }
             case "select" -> {current=bots.get(v[1]);return current!=null?1:0;}
             case "position" -> {current.m_7678_(Double.parseDouble(v[1]),Double.parseDouble(v[2]),Double.parseDouble(v[3]),0,0);return 1;}
@@ -151,11 +358,22 @@ public class ActionRoomCheck {
                 gun.setCurrentAmmoCount(stack,Integer.parseInt(v[2]));gun.setBulletInBarrel(stack,false);
                 gun.setDummyAmmoAmount(stack,Integer.parseInt(v[3]));return 1;
             }
+            case "test-wallet" -> {
+                for(var b:bots.values()){
+                    var a=actor(b);
+                    var inv=a.m_150109_();
+                    for(int i=0;i<36;i++)if(com.phasetranscrystal.fpsmatch.common.entity.drop.DropType.MAIN_WEAPON.itemMatch().test(inv.m_8020_(i)))
+                        inv.m_6836_(i,ItemStack.f_41583_);
+                    TestSessions.get(a).shop().getPlayerShopData(a).setMoney(Integer.parseInt(v[1]));
+                }
+                return 1;
+            }
             case "removeguns" -> {
                 var inv=actor(current).m_150109_();
                 for(int i=0;i<36;i++)if(inv.m_8020_(i).m_41720_() instanceof IGun)inv.m_6836_(i,ItemStack.f_41583_);
                 return 1;
             }
+            case "test-health" -> {current.m_21153_(Float.parseFloat(v[1]));return 1;}
             case "injure" -> {current.m_21153_(Math.max(1,current.m_21223_()-1));return 1;}
             case "fuse" -> {
                 for(var entity:p.m_284548_().m_8583_())if(entity instanceof com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity c){
@@ -167,7 +385,8 @@ public class ActionRoomCheck {
                 var level=p.m_284548_();
                 var block=v[1].equals("on")?net.minecraft.world.level.block.Blocks.f_50069_:net.minecraft.world.level.block.Blocks.f_50016_;
                 int x=Integer.parseInt(v[2]),z=Integer.parseInt(v[3]);
-                for(int y=18;y<=21;y++)level.m_46597_(new net.minecraft.core.BlockPos(x,y,z),block.m_49966_());
+                int width=v.length>4?Integer.parseInt(v[4]):0;
+                for(int dz=-width;dz<=width;dz++)for(int y=18;y<=21;y++)level.m_46597_(new net.minecraft.core.BlockPos(x,y,z+dz),block.m_49966_());
                 return 1;
             }
             case "kill" -> {current.m_6074_();return 1;}

@@ -1,4 +1,4 @@
-"""Exercise team leases and native objectives in an isolated Dust2 save."""
+"""Exercise personal goals and native objectives in an isolated Dust2 save."""
 import math
 import time
 from check_actions import run, check
@@ -33,21 +33,22 @@ def held_by(name):
 
 def t_roles():
     start("t")
-    spawn("carrier",109.5)
-    run("host 107 18 66.5")
+    spawn("carrier",95.5)
+    run("host 97 18 66.5")
     run("c4 take")
-    spawn("one",103.5,70.5)
-    spawn("two",105.5,66.5)
+    spawn("one",99.5,67.5)
+    spawn("two",98.5,66.5)
     run("host 93 18 66.5")
-    run("team on B")
+    run("team on")
     s=team_wait("carrier/escort/cover",lambda s:roles(s,"carrier")==["carrier"] and len(roles(s,"escort"))==len(roles(s,"cover"))==1)
     assert s["teamSeats"]["carrier"].startswith("carrier W")
+    assert all("autonomous" in v for v in s["teamSeats"].values())
     run("select carrier")
     run("kill")
     s=team_wait("exactly one retriever",lambda s:len(roles(s,"recover"))==1)
     recover=roles(s,"recover")[0]
     survivor=next(n for n in ("one","two") if n!=recover)
-    s=team_wait("recovery reuses dropped package",lambda s:roles(s,"carrier")==[recover])
+    s=team_wait("recovery reuses dropped package",lambda s:roles(s,"carrier")==[recover] and roles(s,"escort")==[survivor])
     assert held_by(recover) and roles(s,"escort")==[survivor]
     s=team_wait("plant at B",lambda s:any(e.get("bomb") and e["x"]<99 for e in s["entities"]) and len(roles(s,"postplant"))==2,20)
     run("exit")
@@ -61,7 +62,8 @@ def human_carrier():
     run("c4 take")
     spawn("far",109.5,74.5)
     run("host 104 18 66.5")
-    run("team on A")
+    run("team on A",0)
+    run("team on")
     run("select carrier")
     run("kill")
     team_wait("recover in progress",lambda s:roles(s,"recover")==["far"])
@@ -82,7 +84,7 @@ def human_carrier():
     run("team off")
     assert run("state")["teamSeats"]["far"]=="off"
     run("exit")
-    check("真人取得唯一 C4 时撤销回收并改派护送，退出调度释放席位")
+    check("真人取得唯一 C4 时撤销回收并自行护送，退出释放席位")
 
 
 def ct_roles():
@@ -117,14 +119,14 @@ def ct_roles():
     s=team_wait("replace A",lambda s:s["teamSeats"].get("reserve","").startswith("anchor S"))
     assert s["teamSeats"]["b"].split()[:3]==initial["b"]
     run("exit")
-    check("CT 分守 A/B、预备队响应报点并在过期后归位、守点者阵亡仅改派空缺")
+    check("CT 分守 A/B、预备队响应报点并在过期后归位、守点者阵亡后自主补位")
 
 
 def retake():
     start("t")
     spawn("planter",95.5)
     run("host 92.5 18 66.5")
-    run("team on B")
+    run("team on")
     team_wait("initial carrier plants B",lambda s:any(e.get("bomb") and e["x"]<99 for e in s["entities"]))
     run("kill")
     run("side ct")
@@ -146,15 +148,15 @@ def retake():
     s=team_wait("human has defuse",lambda s:len(roles(s,"retake-cover"))==1 and not roles(s,"defuser"))
     team_wait("objective resolved",lambda s:len(roles(s,"hold"))==1 and any(e.get("bomb")=="DEFUSED" for e in s["entities"]),16)
     run("exit")
-    check("B 点回防、拆包者阵亡后改派、真人接管原生读条时留一人掩护、拆成后清理任务")
+    check("B 点回防、拆包者阵亡后接替、真人接管原生读条时留一人掩护、拆成后清理任务")
 
 
 def blocked_site():
     start("t")
-    spawn("carrier",109.5)
+    spawn("carrier",99.5)
     run("host 111.5 18 66.5")
     run("wall on 95 66")
-    run("team on B")
+    run("team on")
     team_wait("initial B",lambda s:s["teamSeats"]["carrier"].startswith("carrier W"))
     team_wait("B blocked, change to A",lambda s:s["teamSeats"]["carrier"].startswith("carrier S"),30)
     team_wait("real installation at alternate site",lambda s:any(e.get("bomb") and e["x"]>102 for e in s["entities"]),20)
@@ -172,9 +174,9 @@ def economy():
     run("host 93.5 18 66.5")
     run("budget 12000")
     run("team on")
-    team_wait("CT purchases",lambda s:s["money"]<12000 and "38" in s["bag"])
+    team_wait("CT purchases",lambda s:s["money"]<12000 and {"38","39"}<=s["bag"].keys())
     run("select one")
-    s=team_wait("other seat purchases",lambda s:s["money"]<12000 and "38" in s["bag"])
+    s=team_wait("other seat purchases",lambda s:s["money"]<12000 and {"38","39"}<=s["bag"].keys())
     balance=s["money"]
     time.sleep(.6)
     assert run("state")["money"]==balance
@@ -187,8 +189,25 @@ def economy():
     spawn("one",105.5)
     assert run("state")["teamSeats"]=={"one":"off"}
     run("exit")
-    check("团队购买窗口触发真实个人交易、同房重新启用、退出重入清理调度")
+    check("团队购买窗口触发真实个人交易、同房重新启用、退出重入清理个人目标")
 
+
+def individual_money():
+    start("ct")
+    spawn("low",95.5)
+    spawn("other",103.5,70.5)
+    spawn("rich",105.5)
+    run("test-wallet 0")
+    run("host 108.5 18 66.5")
+    rich=run("budget 8000")["id"]
+    run("team on")
+    s=team_wait("single rich seat",lambda st:any(b["id"]==rich and b["main"] and b["vest"] for b in st["actors"]),4)
+    for b in s["actors"]:
+        assert "autonomous" in b["role"]
+        if b["id"]==rich:assert b["budget"] in ("auto","sniper") and 0<b["money"]<8000
+        else:assert b["budget"]=="save" and not b["main"] and b["money"]==0
+    run("exit")
+    check("同队两人余额为零不影响第三人自行购买")
 
 def constrained_buy():
     for money,spend in [(1000,True),(0,False)]:
@@ -198,7 +217,8 @@ def constrained_buy():
         run("removeguns")
         run("budget "+str(money))
         run("team on")
-        assert run("team site B",0)["teamSeats"]["one"].startswith("anchor ")
+        run("team site B",0)
+        team_wait("personal post",lambda s:s["teamSeats"]["one"].startswith("anchor "))
         if spend:
             s=team_wait("limited loadout",lambda s:s["money"]<money and "38" in s["bag"])
             guns=[item for item in s["bag"].values() if "ammo" in item]
@@ -215,6 +235,7 @@ if __name__=="__main__":
     retake()
     blocked_site()
     economy()
+    individual_money()
     constrained_buy()
     t_roles()
     human_carrier()

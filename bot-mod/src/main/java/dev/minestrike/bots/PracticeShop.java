@@ -37,6 +37,7 @@ public final class PracticeShop extends FPSMShop<ItemType> {
     @Override public void syncShopMoneyData(ServerPlayer player) {}
 
     public void transact(ServerPlayer player, ShopActionC2SPacket packet) {
+        if(DustDemo.watching(player))return;
         var session = TestSessions.get(player);
         if (session == null || !session.map().getMapName().equals(packet.name)) return;
         ItemType type;

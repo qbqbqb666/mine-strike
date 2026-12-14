@@ -63,9 +63,10 @@ final class BotPlayer extends FakePlayer {
         var team=body.team().equals("ct")?map.getCTTeam():map.getTTeam();
         for(var item:map.getStartKits().getOrDefault(team.getFixedName(),List.of()))
             if(!(item.m_41720_() instanceof ArmorItem)&&!PracticeBomb.isBomb(item)
-                &&com.phasetranscrystal.fpsmatch.common.entity.drop.DropType.getItemDropType(item)
-                    !=com.phasetranscrystal.fpsmatch.common.entity.drop.DropType.getItemDropType(gun))
+                &&(gun.m_41619_()||com.phasetranscrystal.fpsmatch.common.entity.drop.DropType.getItemDropType(item)
+                    !=com.phasetranscrystal.fpsmatch.common.entity.drop.DropType.getItemDropType(gun)))
                 m_150109_().m_36054_(item.m_41777_());
+        if(gun.m_41619_()){FPSMUtil.sortPlayerInventory(this);return;}
         ItemStack signature=gun.m_41777_();
         m_150109_().m_36054_(gun);
         FPSMUtil.sortPlayerInventory(this);
