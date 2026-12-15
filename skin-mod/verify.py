@@ -60,13 +60,13 @@ with zipfile.ZipFile(root / "build/libs/mine-strike-skins-0.1.0.jar") as jar:
     assert json.loads(jar.read("assets/minestrike_skins/models/item/combat_editor.json"))["textures"]["layer0"] == "minestrike_skins:item/combat_editor"
     assert json.loads(jar.read("assets/minestrike_skins/lang/zh_cn.json"))["item.minestrike_skins.combat_editor"] == "玩家数值编辑器"
     aim_config = json.loads(jar.read("minestrike-skins.mixins.json"))
-    assert "AimTimingMixin$Server" in aim_config["mixins"]
-    for hook in ["AimTimingMixin$Client", "AimTimingMixin$Superb", "TaczReloadViewMixin$Tracks"]:
+    assert "tacz.aim.ServerAimTimingMixin" in aim_config["mixins"]
+    for hook in ["tacz.aim.ClientAimTimingMixin", "superbwarfare.aim.AimTimingMixin", "tacz.reload.AnimationTracksAccess"]:
         assert hook in aim_config["client"] and hook not in aim_config["mixins"]
-    assert "AgentSkinMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["client"]
+    assert "minecraft.player.AgentSkinMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["client"]
     logo = jar.read("assets/minestrike_skins/textures/gui/mvp-music-box.png")
     assert logo.startswith(b"\x89PNG\r\n\x1a\n") and logo[25] == 6, "MVP logo must have RGBA transparency"
-    for hook in ["MvpMusicMixin$Player", "MvpMusicMixin$Panel"]:
+    for hook in ["fpsmatch.music.MvpMusicPlayerMixin", "blockoffensive.music.MvpMusicPanelMixin"]:
         assert hook in json.loads(jar.read("minestrike-skins.mixins.json"))["client"]
     assert json.loads(jar.read("pack.mcmeta"))["pack"]["pack_format"] == 15
     assert json.loads(jar.read("assets/minestrike_skins/font/pixel.json"))["providers"][1]["id"] == "minecraft:include/unifont"
@@ -103,7 +103,7 @@ team_code = subprocess.run(["javap", "-classpath", classpath, "-c", "-p",
 for target in ["public boolean randomSpawnPoints();", "public int getPlayerLimit();", "public int getRemainingLimit();"]:
     assert target in team_code, "Team integration target changed: " + target
 with zipfile.ZipFile(root / "build/libs/mine-strike-skins-0.1.0.jar") as jar:
-    assert "BaseTeamMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["mixins"]
+    assert "fpsmatch.lobby.BaseTeamMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["mixins"]
     background = jar.read("assets/minestrike_skins/textures/gui/match-background.png")
     assert background.startswith(b"\x89PNG\r\n\x1a\n")
 print("PASS: lobby automatic-start, single-side elimination, shared-spawn and team-capacity integration targets; match background")
@@ -115,7 +115,7 @@ base_code = subprocess.run(["javap", "-classpath", classpath, "-c", "-p",
                            "com.phasetranscrystal.fpsmatch.core.map.BaseMap"], capture_output=True, text=True, check=True).stdout
 assert "public final void mapTick();" in base_code
 with zipfile.ZipFile(root / "build/libs/mine-strike-skins-0.1.0.jar") as jar:
-    assert "BaseMapMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["mixins"]
+    assert "fpsmatch.match.BaseMapMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["mixins"]
 print("PASS: match-start/round-start reset and suspended map-tick integration targets")
 
 
@@ -138,7 +138,7 @@ assert "private static void handleOpenEditor(net.minecraft.server.level.ServerPl
 tool = inspect_class("com.phasetranscrystal.fpsmatch.common.item.ShopEditTool")
 tool_use = tool.split(" m_7203_(", 1)[1].split("public static void onLeftClickEmpty", 1)[0]
 assert tool_use.count("Method net/minecraftforge/network/NetworkHooks.openScreen:") == 1
-tool_mixin = inspect_class("dev.minestrike.skins.mixin.ShopToolOpenMixin")
+tool_mixin = inspect_class("dev.minestrike.skins.mixin.fpsmatch.shop.editor.ShopToolOpenMixin")
 assert "Method net/minecraft/world/entity/player/Player.m_21120_:" in tool_mixin
 assert "Method dev/minestrike/skins/ShopExpansion.prepareTool:" in tool_mixin
 category = inspect_class("com.phasetranscrystal.blockoffensive.map.shop.ItemType")
@@ -154,9 +154,9 @@ registration = inspect_class("com.phasetranscrystal.fpsmatch.common.client.scree
 assert registration.count("Method net/minecraft/client/gui/screens/MenuScreens.m_96206_:") == 2
 with zipfile.ZipFile(root / "build/libs/mine-strike-skins-0.1.0.jar") as jar:
     config = json.loads(jar.read("minestrike-skins.mixins.json"))
-    for mixin in ["ShopDataMixin", "ShopBundleSlotMixin", "ShopDeployItemMixin", "FPSMShopMixin", "ShopEditorContainerMixin", "ShopEditorAccess", "ShopOpenEditorMixin", "ShopToolOpenMixin", "ShopCategoryMixin", "ShopSlotMenuAccess", "ShopSlotMenuMixin"]:
+    for mixin in ["fpsmatch.shop.ShopDataMixin", "fpsmatch.shop.ShopBundleSlotMixin", "minecraft.items.ShopDeployItemMixin", "fpsmatch.shop.FPSMShopMixin", "fpsmatch.shop.editor.ShopEditorContainerMixin", "fpsmatch.shop.editor.ShopEditorAccess", "fpsmatch.shop.editor.ShopOpenEditorMixin", "fpsmatch.shop.editor.ShopToolOpenMixin", "blockoffensive.shop.ShopCategoryMixin", "fpsmatch.shop.editor.ShopSlotMenuAccess", "fpsmatch.shop.editor.ShopSlotMenuMixin"]:
         assert mixin in config["mixins"]
-    for mixin in ["ShopEditorScreenFactoryMixin", "ShopPurchaseOpenMixin", "TeamRadarMixin", "TeamRadarTrackerMixin", "TeamRadarTrackerReaderMixin"]:
+    for mixin in ["fpsmatch.shop.editor.ShopEditorScreenFactoryMixin", "blockoffensive.shop.ShopPurchaseOpenMixin", "xaero.radar.TeamRadarMixin", "xaero.radar.TeamRadarTrackerMixin", "xaero.radar.TeamRadarTrackerReaderMixin"]:
         assert mixin in config["client"]
 print("PASS: exact shop row, edit-index, pre-open sync, screen registration and client-only mixin targets")
 

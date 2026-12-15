@@ -107,7 +107,7 @@
                   "Ammo": 1
                 },
                 "display": {
-                  "Name": "{\"text\":\"[\u7535\u51fb\u67aa]\"}"
+                  "Name": "{\"text\":\"[电击枪]\"}"
                 },
                 "Attachments": {}
               }
@@ -180,99 +180,6 @@
             "defaultCost": 2000
           }
         ],
-        "MID_RANK": [
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 36,
-                "HasBulletInBarrel": 1,
-                "GunId": "ronmc:m1014",
-                "MaxDummyAmmo": 36,
-                "GunFireMode": "SEMI",
-                "GunCurrentAmmoCount": 7
-              }
-            },
-            "defaultCost": 2000
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 90,
-                "HasBulletInBarrel": 1,
-                "GunId": "daffas_arsenal:harpa9",
-                "MaxDummyAmmo": 90,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 30
-              }
-            },
-            "defaultCost": 1300
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 90,
-                "HasBulletInBarrel": 1,
-                "GunId": "maxstuff:hk_mp5sd",
-                "MaxDummyAmmo": 90,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 30
-              }
-            },
-            "defaultCost": 1400
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 100,
-                "HasBulletInBarrel": 1,
-                "GunId": "ronmc:p90",
-                "MaxDummyAmmo": 100,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 50
-              }
-            },
-            "defaultCost": 2350
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 270,
-                "HasBulletInBarrel": 1,
-                "HeatAmount": 0,
-                "GunId": "tacz:minigun",
-                "MaxDummyAmmo": 270,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 30
-              }
-            },
-            "defaultCost": 4000
-          }
-        ],
         "MYSTERY": [
           {
             "maxBuyCount": 1,
@@ -310,8 +217,8 @@
                     "id": "superbwarfare:creative_charging_station",
                     "Count": 1,
                     "tag": {
-                      "MineStrikeRoundOnly": 1,
-                      "MineStrikeAllowDeploy": 1
+                      "MineStrikeAllowDeploy": 1,
+                      "MineStrikeRoundOnly": 1
                     }
                   }
                 ],
@@ -319,10 +226,10 @@
                   "EntityType": "superbwarfare:ah_6",
                   "id": "superbwarfare:container"
                 },
+                "MineStrikeRoundOnly": 1,
                 "display": {
-                  "Name": "{\"text\":\"[ AH-6 \u5c0f\u9e1f\u76f4\u5347\u673a]\"}"
-                },
-                "MineStrikeRoundOnly": 1
+                  "Name": "{\"text\":\"[ AH-6 小鸟直升机]\"}"
+                }
               }
             },
             "defaultCost": 12500
@@ -447,7 +354,7 @@
                 "HasBulletInBarrel": 1,
                 "GunId": "suffuse:python",
                 "display": {
-                  "Name": "{\"text\":\"[R8\u5de6\u8f6e\u624b\u67aa]\"}"
+                  "Name": "{\"text\":\"[R8左轮手枪]\"}"
                 },
                 "MaxDummyAmmo": 18,
                 "GunFireMode": "SEMI",
@@ -455,6 +362,99 @@
               }
             },
             "defaultCost": 600
+          }
+        ],
+        "MID_RANK": [
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 36,
+                "HasBulletInBarrel": 1,
+                "GunId": "ronmc:m1014",
+                "MaxDummyAmmo": 36,
+                "GunFireMode": "SEMI",
+                "GunCurrentAmmoCount": 7
+              }
+            },
+            "defaultCost": 2000
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 90,
+                "HasBulletInBarrel": 1,
+                "GunId": "daffas_arsenal:harpa9",
+                "MaxDummyAmmo": 90,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 30
+              }
+            },
+            "defaultCost": 1300
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 90,
+                "HasBulletInBarrel": 1,
+                "GunId": "maxstuff:hk_mp5sd",
+                "MaxDummyAmmo": 90,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 30
+              }
+            },
+            "defaultCost": 1400
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 100,
+                "HasBulletInBarrel": 1,
+                "GunId": "ronmc:p90",
+                "MaxDummyAmmo": 100,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 50
+              }
+            },
+            "defaultCost": 2350
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 270,
+                "HasBulletInBarrel": 1,
+                "HeatAmount": 0,
+                "GunId": "tacz:minigun",
+                "MaxDummyAmmo": 270,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 30
+              }
+            },
+            "defaultCost": 4000
           }
         ],
         "RIFLE": [
@@ -715,7 +715,7 @@
                   "Ammo": 1
                 },
                 "display": {
-                  "Name": "{\"text\":\"\u7535\u51fb\u67aa\"}"
+                  "Name": "{\"text\":\"电击枪\"}"
                 },
                 "Attachments": {}
               }
@@ -778,131 +778,6 @@
             "defaultCost": 1500
           }
         ],
-        "MID_RANK": [
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 36,
-                "HasBulletInBarrel": 1,
-                "GunId": "tacz:m870",
-                "MaxDummyAmmo": 36,
-                "GunFireMode": "SEMI",
-                "GunCurrentAmmoCount": 5
-              }
-            },
-            "defaultCost": 1100
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 43,
-                "HasBulletInBarrel": 1,
-                "GunId": "ronmc:m1014",
-                "MaxDummyAmmo": 43,
-                "GunFireMode": "SEMI",
-                "GunCurrentAmmoCount": 7
-              }
-            },
-            "defaultCost": 2000
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 90,
-                "HasBulletInBarrel": 1,
-                "GunId": "daffas_arsenal:makten_single",
-                "MaxDummyAmmo": 90,
-                "AttachmentMUZZLE": {
-                  "id": "tacz:attachment",
-                  "Count": 1,
-                  "tag": {
-                    "AttachmentId": "tacz:muzzle_compensator_trident"
-                  }
-                },
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 30
-              }
-            },
-            "defaultCost": 1050
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 128,
-                "HasBulletInBarrel": 1,
-                "GunId": "suffuse:pp19",
-                "MaxDummyAmmo": 128,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 64,
-                "AttachmentSTOCK": {
-                  "id": "minecraft:air",
-                  "Count": 0
-                }
-              }
-            },
-            "defaultCost": 1300
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 100,
-                "HasBulletInBarrel": 1,
-                "GunId": "ronmc:p90",
-                "MaxDummyAmmo": 100,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 50
-              }
-            },
-            "defaultCost": 2350
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "tacz:modern_kinetic_gun",
-              "Count": 1,
-              "tag": {
-                "DummyAmmo": 270,
-                "HasBulletInBarrel": 1,
-                "HeatAmount": 0,
-                "GunId": "tacz:minigun",
-                "display": {
-                  "Name": "{\"text\":\"[\u52a0\u7279\u6797]\"}"
-                },
-                "MaxDummyAmmo": 270,
-                "GunFireMode": "AUTO",
-                "GunCurrentAmmoCount": 30
-              }
-            },
-            "defaultCost": 4000
-          }
-        ],
         "MYSTERY": [
           {
             "maxBuyCount": 1,
@@ -949,10 +824,10 @@
                   "EntityType": "superbwarfare:ah_6",
                   "id": "superbwarfare:container"
                 },
+                "MineStrikeRoundOnly": 1,
                 "display": {
-                  "Name": "{\"text\":\"[AH-6 \u5c0f\u9e1f\u76f4\u5347\u673a]\"}"
-                },
-                "MineStrikeRoundOnly": 1
+                  "Name": "{\"text\":\"[AH-6 小鸟直升机]\"}"
+                }
               }
             },
             "defaultCost": 12500
@@ -1071,7 +946,7 @@
                 "HasBulletInBarrel": 1,
                 "GunId": "suffuse:python",
                 "display": {
-                  "Name": "{\"text\":\"[R8 \u5de6\u8f6e\u624b\u67aa]\"}"
+                  "Name": "{\"text\":\"[R8 左轮手枪]\"}"
                 },
                 "MaxDummyAmmo": 18,
                 "GunFireMode": "SEMI",
@@ -1079,6 +954,131 @@
               }
             },
             "defaultCost": 600
+          }
+        ],
+        "MID_RANK": [
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 36,
+                "HasBulletInBarrel": 1,
+                "GunId": "tacz:m870",
+                "MaxDummyAmmo": 36,
+                "GunFireMode": "SEMI",
+                "GunCurrentAmmoCount": 5
+              }
+            },
+            "defaultCost": 1100
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 43,
+                "HasBulletInBarrel": 1,
+                "GunId": "ronmc:m1014",
+                "MaxDummyAmmo": 43,
+                "GunFireMode": "SEMI",
+                "GunCurrentAmmoCount": 7
+              }
+            },
+            "defaultCost": 2000
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 90,
+                "HasBulletInBarrel": 1,
+                "GunId": "daffas_arsenal:makten_single",
+                "MaxDummyAmmo": 90,
+                "AttachmentMUZZLE": {
+                  "id": "tacz:attachment",
+                  "Count": 1,
+                  "tag": {
+                    "AttachmentId": "tacz:muzzle_compensator_trident"
+                  }
+                },
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 30
+              }
+            },
+            "defaultCost": 1050
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 128,
+                "HasBulletInBarrel": 1,
+                "GunId": "suffuse:pp19",
+                "MaxDummyAmmo": 128,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 64,
+                "AttachmentSTOCK": {
+                  "id": "minecraft:air",
+                  "Count": 0
+                }
+              }
+            },
+            "defaultCost": 1300
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 100,
+                "HasBulletInBarrel": 1,
+                "GunId": "ronmc:p90",
+                "MaxDummyAmmo": 100,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 50
+              }
+            },
+            "defaultCost": 2350
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "tacz:modern_kinetic_gun",
+              "Count": 1,
+              "tag": {
+                "DummyAmmo": 270,
+                "HasBulletInBarrel": 1,
+                "HeatAmount": 0,
+                "GunId": "tacz:minigun",
+                "display": {
+                  "Name": "{\"text\":\"[加特林]\"}"
+                },
+                "MaxDummyAmmo": 270,
+                "GunFireMode": "AUTO",
+                "GunCurrentAmmoCount": 30
+              }
+            },
+            "defaultCost": 4000
           }
         ],
         "RIFLE": [

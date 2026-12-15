@@ -8,7 +8,7 @@ import dev.minestrike.bots.TeamDispatch.Room;
 
 final class DustWatch {
     record Station(Job job,String entrance,String look,boolean sheltered,List<String> angles){}
-    private record Gate(String entrance,String inside,String outside,List<String> passage){}
+    record Gate(String entrance,String inside,String outside,List<String> passage){}
     private final DustMap map=DustMap.get();
     private final Map<String,List<Gate>> gates=new HashMap<>();
     private final Map<String,Integer> assigned=new HashMap<>();
@@ -26,6 +26,7 @@ final class DustWatch {
             }
         }
     }
+    List<Gate> exits(String zone){return gates.getOrDefault(zone,List.of());}
     private String lane(String key,String entrance){return map.zones.get(key)+"/"+entrance;}
     private void reserve(Station s){
         taken.add(s.job.node());

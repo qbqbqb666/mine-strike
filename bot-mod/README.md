@@ -1,5 +1,7 @@
 # Mine-Strike 人机对战 0.1.0
 
+[补丁索引](PATCHES.md) 按目标模组和功能列出每个 Mixin 的源码、作用和注册范围。
+
 MC 1.20.1、Forge 47.4.0、Java17；依赖本包现有 minestrike_skins 0.1.0、TaCZ、FPSMatch/BlockOffensive、ModernUI和护甲模组。客户端与房主/服务端须安装同版新JAR。测试网络协议 2。第一阶段动作由 minestrike_bots 提供，依赖本 PCL 实例现有的 minestrike_skins。
 
 ## Dust2 正式对局

@@ -1,10 +1,10 @@
-	# Height (in metres)
-	# range: 1.0 - 3.0
-	# default: 1.8
-	height = 1.8
-	# (Aside from a touch of arthritis)
-	# default: I think, pretty good!
-	medicalStatus = "I think, pretty good!"
+# Height (in metres)
+# range: 1.0 - 3.0
+# default: 1.8
+height = 1.8
+# (Aside from a touch of arthritis)
+# default: I think, pretty good!
+medicalStatus = "I think, pretty good!"
 # Jim. In this galaxy, there's a mathematical probability of three million Earth-type planets.
 # And in all of the universe, three million million galaxies like this.
 # And in all of that, and perhaps more, only one of each of us.

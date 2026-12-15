@@ -1,7 +1,7 @@
 package dev.minestrike.skins;
 
 import com.tacz.guns.api.DefaultAssets;
-import dev.minestrike.skins.mixin.TaczReloadViewMixin;
+import dev.minestrike.skins.mixin.tacz.reload.AnimationTracksAccess;
 import com.tacz.guns.api.TimelessAPI;
 import com.tacz.guns.api.client.gameplay.IClientPlayerGunOperator;
 import com.tacz.guns.api.entity.IGunOperator;
@@ -61,7 +61,7 @@ public final class TaczReloadView {
         if (tracks != null) {
             for (int track : tracks) if (AimAnimations.active(controller.getAnimation(track), boltOrDrawOnly, cyclingShoot)) return true;
         } else {
-            for (var runner : ((TaczReloadViewMixin.Tracks)controller).minestrike$runners())
+            for (var runner : ((AnimationTracksAccess)controller).minestrike$runners())
                 if (AimAnimations.active(runner, boltOrDrawOnly, cyclingShoot)) return true;
         }
         return false;

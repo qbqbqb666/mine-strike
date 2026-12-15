@@ -187,7 +187,7 @@ public final class TestSessions {
             p.f_19789_=0;p.m_20256_(net.minecraft.world.phys.Vec3.f_82478_);
             p.m_6210_();p.f_36095_.m_38946_();
             // Save restored inventory before retiring recovery data.
-            ((dev.minestrike.bots.mixin.PlayerSaveAccess)p.m_9236_().m_7654_().m_6846_()).bots$save(p);
+            ((dev.minestrike.bots.mixin.minecraft.practice.PlayerSaveAccess)p.m_9236_().m_7654_().m_6846_()).bots$save(p);
             Files.delete(file);
             if (s != null && p.f_8906_.m_6198_()) {
                 try {

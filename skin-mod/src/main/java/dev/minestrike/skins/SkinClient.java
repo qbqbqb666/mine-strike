@@ -15,11 +15,15 @@ import java.util.Map;
 @Mod.EventBusSubscriber(modid = MineStrikeSkins.ID, value = Dist.CLIENT)
 public final class SkinClient {
     private static volatile MatchLobby.State lobby;
-    public static String botAgent(java.util.UUID id) {
+    static MatchSeats.Seat seat(java.util.UUID id) {
         var snapshot = lobby;
         if (snapshot != null && snapshot.started() && snapshot.seats() != null)
-            for (var seat : snapshot.seats()) if (seat.bot() > 0 && id.equals(seat.id())) return seat.portrait();
+            for (var seat : snapshot.seats()) if (id.equals(seat.id())) return seat;
         return null;
+    }
+    public static String botAgent(java.util.UUID id) {
+        var seat = seat(id);
+        return seat == null || seat.bot() == 0 ? null : seat.portrait();
     }
     public static final KeyMapping OPEN = new KeyMapping("key.minestrike_skins.open", GLFW.GLFW_KEY_F6, "key.categories.minestrike_skins");
 

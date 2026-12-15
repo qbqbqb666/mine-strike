@@ -1,7 +1,7 @@
 package dev.minestrike.skins;
 
 import com.phasetranscrystal.fpsmatch.common.client.screen.EditShopSlotMenu;
-import dev.minestrike.skins.mixin.ShopSlotMenuAccess;
+import dev.minestrike.skins.mixin.fpsmatch.shop.editor.ShopSlotMenuAccess;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Button;

@@ -1,7 +1,7 @@
 package dev.minestrike.skins;
 
 import com.phasetranscrystal.fpsmatch.common.client.screen.EditorShopContainer;
-import dev.minestrike.skins.mixin.ShopEditorAccess;
+import dev.minestrike.skins.mixin.fpsmatch.shop.editor.ShopEditorAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;

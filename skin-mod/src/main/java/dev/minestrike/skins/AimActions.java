@@ -6,7 +6,10 @@ import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.entity.ReloadState;
 import com.tacz.guns.api.event.common.GunFireEvent;
 import com.tacz.guns.api.item.IGun;
+import com.tacz.guns.api.item.attachment.AttachmentType;
+import com.tacz.guns.api.item.nbt.AttachmentItemDataAccessor;
 import com.tacz.guns.client.input.AimKey;
+import com.tacz.guns.client.input.ZoomKey;
 import com.tacz.guns.config.client.KeyConfig;
 import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;
@@ -24,6 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class AimActions {
     private record Context(Object player, Object level, int slot, String gun, boolean tacz) {}
     private static final AimReturnState state = new AimReturnState();
+    private static final int TACZ_ZOOM_MODULUS = Integer.MAX_VALUE - 1;
     private static boolean internal;
     private static Context current() {
         var mc = Minecraft.m_91087_(); var player = mc.f_91074_;
@@ -49,6 +53,24 @@ public final class AimActions {
     public static boolean inputView(boolean actual) {
         Context key = current(); if (key == null || !key.tacz()) return actual;
         state.bind(key); return state.inputView(actual);
+    }
+    public static boolean zoomPress(IClientPlayerGunOperator operator, boolean opening) {
+        if (KeyConfig.HOLD_TO_AIM.get() || opening == operator.isAim()) return false;
+        Context key = current();
+        if (key == null || !key.tacz() || !state.canChangeZoom(key.gun())) return false;
+        var stack = Minecraft.m_91087_().f_91074_.m_21205_();
+        var gun = (IGun) stack.m_41720_();
+        var tag = gun.getAttachmentTag(stack, AttachmentType.SCOPE);
+        if (tag == null) return false;
+        var scope = gun.getAttachmentId(stack, AttachmentType.SCOPE);
+        var levels = TimelessAPI.getClientAttachmentIndex(scope).map(index -> index.getZoom()).orElse(null);
+        int number = AttachmentItemDataAccessor.getZoomNumberFromTag(tag);
+        if (levels == null || !AimReturnState.advanceZoom(opening, number, levels.length)) return false;
+
+        if (opening) operator.aim(true);
+        if (!ZoomKey.onZoomControllerPress(true)) return opening;
+        AttachmentItemDataAccessor.setZoomNumberToTag(tag, (number + 1) % TACZ_ZOOM_MODULUS);
+        return true;
     }
     private static boolean aimed(Context key) {
         return key.tacz() ? IClientPlayerGunOperator.fromLocalPlayer(Minecraft.m_91087_().f_91074_).isAim() : ClientEventHandler.zoom;

@@ -8,7 +8,7 @@ public class AimActionsTest {
     public static void mixins(IMixinTransformer transformer)throws Exception {
         for(var entry:Map.of(
                 "com.tacz.guns.client.gameplay.LocalPlayerAim",List.of("minestrike$input"),
-                "com.tacz.guns.client.input.AimKey",List.of("minestrike$intent"),
+                "com.tacz.guns.client.input.AimKey",List.of("minestrike$intent","minestrike$zoomPress"),
                 "com.tacz.guns.client.gameplay.LocalPlayerDraw",List.of("minestrike$draw"),
                 "com.atsuishio.superbwarfare.event.ClientEventHandler",List.of("minestrike$shot"),
                 "com.atsuishio.superbwarfare.event.ClickEventHandler",List.of("minestrike$press","minestrike$release")).entrySet()) {
@@ -22,6 +22,11 @@ public class AimActionsTest {
             for(var method:before.methods) {
                 var actual=after.methods.stream().filter(m->m.name.equals(method.name)&&m.desc.equals(method.desc)).findFirst().orElseThrow();
                 List<String> oldCalls=calls(method,false),newCalls=calls(actual,true);
+                if (method.name.equals("onAimPress")) {
+                    long hooks = Arrays.stream(actual.instructions.toArray()).filter(i -> i instanceof MethodInsnNode call
+                            && call.name.contains("minestrike$zoomPress")).count();
+                    check(hooks == 1, "Only the mouse press branch may trigger the zoom cycle");
+                }
                 check(oldCalls.equals(newCalls),"Original packets/animation/sound/recoil calls preserved: "+entry.getKey()+"."+method.name);
             }
         }
@@ -31,6 +36,7 @@ public class AimActionsTest {
         var result=new ArrayList<String>();
         for(var ins:method.instructions)if(ins instanceof MethodInsnNode c) {
             if(patched&&c.name.contains("minestrike$aim")&&method.name.equals("handleWeaponZoom"))result.add("kotlin/ranges/RangesKtcoerceIn(DDD)D");
+            else if(patched&&c.name.contains("minestrike$zoomPress"))result.add("com/tacz/guns/api/client/gameplay/IClientPlayerGunOperatoraim(Z)V");
             else if(patched&&c.name.contains("minestrike$intent"))result.add("com/tacz/guns/api/client/gameplay/IClientPlayerGunOperatorisAim()Z");
             else if(!patched||(!c.name.contains("minestrike$")&&!c.owner.startsWith("org/spongepowered/asm/mixin/injection/callback/")))result.add(c.owner+c.name+c.desc);
         }

@@ -14,7 +14,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.nbt.CompoundTag;
 import java.util.*;
 
-public final class TestBot extends PathfinderMob {
+public final class TestBot extends PathfinderMob implements BombDamage.PlayerBody {
     private static final EntityDataAccessor<Boolean> CT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<String> AGENT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135030_);
     String agent(){return f_19804_.m_135370_(AGENT);}
@@ -201,7 +201,7 @@ public final class TestBot extends PathfinderMob {
     private boolean enemy(LivingEntity entity) {
         if(entity==this||!entity.m_6084_()||entity.m_9236_()!=m_9236_())return false;
         String side=TestSessions.team(entity);
-        return !side.isEmpty()&&!side.equals(team())&&m_21574_().m_148306_(entity);
+        return !side.isEmpty()&&!side.equals(team())&&m_21574_().m_148306_(entity)&&!brain.vision.blocked(entity);
     }
     static Vec3 aimPoint(LivingEntity target) {
         return target.m_20182_().m_82520_(0,target.m_20206_()*.65,0);

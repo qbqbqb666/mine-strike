@@ -59,6 +59,7 @@ public final class PersonalAI {
     boolean dirty,autoPlantBlocked,awaitingPlant,awaitingDefuse,detouring;
     long seenAt=-1000,hurtAt=-1000,focusUntil,nextReload,nextPickup,preparedAt,request,evadeUntil;
     private boolean handingOff,refillingPrimary;
+    private long coverRequest=-1,coverRetry;
     private UtilityPlan.Choice pending;
     private Vec3 pendingAim;
     private long nextUtility;
@@ -116,6 +117,7 @@ public final class PersonalAI {
         cancelUtility();
         if(dust!=null)dust.cancel();
         clearStall();
+        coverRequest=-1;coverRetry=0;
         changingAngle=false;detour=null;actions.stopMove();routeTarget=null;detouring=false;bot.shooting=false;
         actions.single=false;actions.aim=false;actions.tracked=null;actions.cancelUse();
         if(bot.m_6144_()&&bot.canStand())bot.crouch(false);
@@ -222,6 +224,11 @@ public final class PersonalAI {
         return session!=null&&mail.room.equals(session.epoch());
     }
     boolean listening(long t){return t<soundUntil;}
+    boolean heardNear(Vec3 point,long t){
+        if(!listening(t)||soundDirection==null)return false;
+        var d=point.m_82546_(bot.m_20182_());
+        return soundDirection.m_82526_(d)>.8*Math.hypot(d.f_82479_,d.f_82481_);
+    }
     void hear(LivingEntity actor,Vec3 origin,BotEvents.Sound kind){
         if(!participant(actor))return;
         long t=now();
@@ -456,7 +463,7 @@ public final class PersonalAI {
         return s.m_41720_() instanceof IGun g&&(g.getCurrentAmmoCount(s)>0||g.hasBulletInBarrel(s)&&
             TimelessAPI.getCommonGunIndex(g.getGunId(s)).map(i->i.getGunData().getBolt()!=Bolt.OPEN_BOLT).orElse(false));
     }
-    private int usable(){return loaded(player.m_21205_())?player.m_150109_().f_35977_:slot(PersonalAI::loaded);}
+    private int usable(){return slot(PersonalAI::loaded);}
     private void arm(){
         if(refillingPrimary)return;
         int i=usable();if(i>=0)actions.select(i);
@@ -476,6 +483,45 @@ public final class PersonalAI {
             op.reload();nextReload=t+12;
         }
         return true;
+    }
+    private boolean reloadInContact(LivingEntity enemy,long t){
+        var inv=player.m_150109_();
+        var primary=inv.m_8020_(0);
+        if(!(primary.m_41720_() instanceof IGun gun)||loaded(primary)||gun.getDummyAmmoAmount(primary)<=0){
+            coverRequest=-1;coverRetry=0;return false;
+        }
+        boolean moving=coverRequest>=0&&actions.traveling()&&actions.routeReceipt.request()==coverRequest;
+        if(!moving&&enemy==null){coverRequest=-1;coverRetry=0;return false;}
+        if(!moving){
+            if(coverRequest>=0){coverRequest=-1;coverRetry=t+16;}
+            if(t>=coverRetry){
+                coverRetry=t+16;
+                if(reloadCover(enemy.m_146892_())){
+                    if(dust!=null)dust.cancel();
+                    routeTarget=null;changingAngle=false;detouring=false;
+                    coverRequest=actions.routeReceipt.request();moving=true;
+                }
+            }
+            if(!moving&&loaded(inv.m_8020_(1)))return false;
+        }
+        bot.shooting=actions.single=false;actions.tracked=null;
+        if(actions.preparing())actions.cancelUse();
+        refillEmptyPrimary(t);
+        state(moving?"reload-cover":"reload");return true;
+    }
+    private boolean reloadCover(Vec3 threat){
+        Vec3 here=bot.m_20182_();
+        var level=bot.m_9236_();
+        for(int r=1;r<=5;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+            if(Math.max(Math.abs(x),Math.abs(z))!=r||x*x+z*z>25)continue;
+            Vec3 spot=new Vec3(Math.floor(here.f_82479_)+x+.5,here.f_82480_,Math.floor(here.f_82481_)+z+.5);
+            if(dust!=null&&dust.map.excluded.contains(spot))continue;
+            var box=bot.m_20191_().m_82383_(spot.m_82546_(here));
+            if(!level.m_45756_(bot,box)||level.m_45756_(bot,box.m_82383_(new Vec3(0,-.15,0))))continue;
+            if(!DustWatch.clear(bot,threat,spot.m_82520_(0,1.62,0))&&!DustWatch.clear(bot,threat,spot.m_82520_(0,.9,0))
+                    &&actions.nearby(spot,5.5))return true;
+        }
+        return false;
     }
     private void reload(){
         int i=slot(s->s.m_41720_() instanceof IGun g&&g.getDummyAmmoAmount(s)>0);
@@ -520,7 +566,7 @@ public final class PersonalAI {
     private void observe(LivingEntity enemy){
         if(enemy==null){
             if(contact>=0){
-                if(hitDirection==null&&participant(sensed)&&!bot.team().equals(TestSessions.team(sensed))){
+                if(hitDirection==null&&now()>=vision.blindUntil&&participant(sensed)&&!bot.team().equals(TestSessions.team(sensed))){
                     focusId=contact;focusUntil=now()+40;
                 }
                 actions.stopCombatStep();
@@ -614,14 +660,9 @@ public final class PersonalAI {
         if(!blocked&&changingAngle&&(now()>=angleUntil||!actions.traveling())){
             actions.stopMove();changingAngle=false;
         }
-        if(first&&enemy!=null){
+        if(enemy!=null&&loaded(player.m_21205_())){
             var op=IGunOperator.fromLivingEntity(bot);
-            if(op.getSynReloadState().getStateType().isReloading()){
-                var inv=player.m_150109_();
-                int other=inv.f_35977_==0?1:0;
-                if(loaded(inv.m_8020_(other)))actions.select(other);
-                else if(loaded(player.m_21205_()))op.cancelReload();
-            }
+            if(op.getSynReloadState().getStateType().isReloading())op.cancelReload();
         }
         if((first&&!blocked&&!resumed)||exposed){
             if(!actions.knifePending())actions.cancelUse();
@@ -666,7 +707,8 @@ public final class PersonalAI {
     }
     private boolean arrive(Vec3 target,double tolerance){
         if(dust!=null){
-            boolean direct=mail.order!=null&&mail.order.goal()==Goal.WITHDRAW||personal!=null&&personal.objective.directDefuse();
+            boolean direct=mail.order!=null&&mail.order.goal()==Goal.WITHDRAW&&bot.m_20182_().m_82557_(target)<400
+                ||personal!=null&&personal.objective.directDefuse();
             var result=dust.travel(target,tolerance,now(),direct);
             if(result==DustRoute.Result.FAILED)finish("failed","route blocked "+target);
             return result==DustRoute.Result.ARRIVED;
@@ -764,7 +806,7 @@ public final class PersonalAI {
             e->ally(e)&&e.m_20191_().m_82400_(.25).m_82371_(eye,aim).isPresent()).isEmpty();
         return !friendly&&!blocked&&!allyInPath&&eye.m_82557_(aim)>=36;
     }
-    String pendingUtility(){return pending==null?null:pending.key();}
+    UtilityPlan.Choice pendingUtility(){return pending;}
     private void cancelUtility(){
         if(pending==null)return;
         report("utility-cancel",pending.item()+"@"+pending.key());
@@ -775,33 +817,35 @@ public final class PersonalAI {
     private boolean prepareUtility(long t){
         if(personal==null||dust==null||t<vision.blindUntil||t<nextUtility||actions.preparing()||!bot.m_20096_()
                 ||IGunOperator.fromLivingEntity(bot).getSynReloadState().getStateType().isReloading())return false;
-        nextUtility=t+8;
+        nextUtility=t+4;
         if(!personal.utility.allowed(t))return false;
         Map<String,Integer> bag=new HashMap<>();
         for(int i=0;i<9;i++){
             var held=player.m_150109_().m_8020_(i);
-            if(!held.m_41619_())bag.putIfAbsent(itemId(held),i);
+            if(held.m_41720_() instanceof club.pisquad.minecraft.csgrenades.item.CounterStrikeGrenadeItem
+                    &&!held.m_41619_()&&!player.m_36335_().m_41519_(held.m_41720_()))bag.putIfAbsent(itemId(held),i);
         }
-        var mark=personal.utility.marked(t,bag.keySet());
-        if(mark!=null&&prepareChoice(t,bag,mark))return true;
+        if(bag.isEmpty())return false;
+        var mark=personal.utility.marked(bag.keySet());
+        if(mark!=null)return prepareChoice(t,bag,mark);
         var choice=personal.utility.decide(t,bag.keySet());
         return choice!=null&&prepareChoice(t,bag,choice);
     }
-    private boolean prepareChoice(long t,Map<String,Integer> bag,UtilityPlan.Choice choice){
-        String key=choice.key();
-        Vec3 target=resolve(key);
+    Vec3 utilityAim(UtilityPlan.Choice choice){
+        Vec3 target=resolve(choice.key());
         boolean flash=choice.item().equals("flashbang");
         Vec3 aim=choice.mark()!=null||flash?markedAim(target,flash):target.m_82520_(0,1,0);
-        if(aim==null||personal.utility.covered(key,t)||!utilityClear(target,aim))return false;
+        return aim!=null&&utilityClear(target,aim)?aim:null;
+    }
+    private boolean prepareChoice(long t,Map<String,Integer> bag,UtilityPlan.Choice choice){
+        String key=choice.key();
+        Vec3 aim=utilityAim(choice);
+        if(aim==null)return false;
         int chosen=bag.get(choice.item());
-        var stack=player.m_150109_().m_8020_(chosen);
-        if(player.m_36335_().m_41519_(stack.m_41720_()))return false;
-        nextUtility=t+48;
-        if(!personal.utility.draw(choice,perception))return false;
         actions.stopMove();
         actions.select(chosen);actions.prime(aim);
         pending=choice;pendingAim=aim;preparedAt=t;
-        report("utility-ready",choice.item()+"@"+key+(choice.mark()!=null?" marked":choice.report()!=null?" intel":" route"));
+        report("utility-ready",choice.item()+"@"+key+(choice.mark()!=null?" marked":choice.report()!=null?" intel":" dynamic"));
         state("prepare-"+choice.item());
         return true;
     }
@@ -809,15 +853,16 @@ public final class PersonalAI {
         if(personal==null){cancelUtility();return false;}
         var target=resolve(pending.key());
         if(!actions.preparing()||t<vision.blindUntil||busy()||!vision.noticed.isEmpty()||t-soundAt<8||!personal.utility.allowed(t)
-                ||personal.utility.covered(pending.key(),t)||!utilityClear(target,pendingAim)||!personal.utility.current(pending,t)){
+                ||personal.utility.covered(pending,t)||!utilityClear(target,pendingAim)||!personal.utility.current(pending,t)){
             cancelUtility();return false;
         }
         if(t-preparedAt<6)return true;
         boolean distantSmoke=pending.mark()!=null&&pending.item().equals("smokegrenade")&&bot.m_20182_().m_82557_(target)>256;
         actions.toss(distantSmoke?"strong":"medium");
         mail.utilityAt=t;mail.utilityNode=pending.item()+"@"+pending.key();
+        personal.utility.released(pending,t);
         pending=null;
-        nextUtility=t+120;dirty=true;
+        nextUtility=t+4;dirty=true;
         report("thrown",mail.utilityNode);arm();state("resume");
         return true;
     }
@@ -1088,6 +1133,9 @@ public final class PersonalAI {
     }
     private boolean react(long t,Order order,LivingEntity enemy,int oldContact){
         if(t>=listenUntil)hitDirection=null;
+        if((enemy!=null||coverRequest>=0)&&actions.planting()==0&&!actions.defusing()
+                &&!actions.knifePending()&&reloadInContact(enemy,t))return true;
+        if(enemy==null)coverRetry=0;
         if(resumeTask(order,enemy,oldContact,t))return true;
         if(enemy!=null||hitDirection!=null||t-hurtAt<8){
             if(dust!=null&&dust.climbing()){dust.cancel();actions.stopMove();}

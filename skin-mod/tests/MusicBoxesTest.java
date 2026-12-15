@@ -94,7 +94,7 @@ public class MusicBoxesTest {
             ClassNode old=new ClassNode(),actual=new ClassNode();new ClassReader(before).accept(old,0);
             new ClassReader(transformer.transformClassBytes(name,name,before)).accept(actual,0);
             if(name.endsWith("MVPMusicManager")) {
-                check(actual.interfaces.contains("dev/minestrike/skins/mixin/MvpMusicAccess"),"Native map accessor applied");
+                check(actual.interfaces.contains("dev/minestrike/skins/mixin/blockoffensive/music/MvpMusicAccess"),"Native map accessor applied");
             } else {
                 String target=name.endsWith("FPSClientMusicManager")?"playMusic":"renderMVPInfoPanel";
                 String hook=target.equals("playMusic")?"minestrike$playing":"minestrike$music";

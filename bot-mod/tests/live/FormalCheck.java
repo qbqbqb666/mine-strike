@@ -31,6 +31,40 @@ final class FormalCheck {
     private static ServerPlayer carrier() {
         return bots("t").stream().filter(p->p.m_150109_().m_18947_(BOItemRegister.C4.get())>0).findFirst().orElseThrow();
     }
+    private static void effect(ServerPlayer p,String type)throws Exception{
+        var level=p.m_284548_();
+        var map=MatchLobby.map();
+        var target=bots("ct").get(0);
+        var body=(TestBot)field(target,"body");
+        var owner=(TestBot)field(bots("t").get(0),"body");
+        for(var side:List.of("ct","t"))for(var actor:bots(side)){
+            var brain=field(field(actor,"body"),"brain");
+            var command=brain.getClass().getDeclaredMethod("command",String.class);
+            command.setAccessible(true);command.invoke(brain,"ai off");
+        }
+        for(var player:List.of(p,target))player.m_150109_().m_6211_();
+        double x=102.5,offset=type.equals("he")?3.5:1;
+        body.m_7678_(x+offset,18,66.5,90,0);
+        p.m_8999_(level,x-offset,18,66.5,-90,0);
+        for(var actor:List.of(p,body)){
+            actor.m_20256_(Vec3.f_82478_);actor.m_21153_(actor.m_21233_());
+        }
+        if(type.equals("c4")){
+            var c4=new com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity(level,x,18,18.5,bots("t").get(0),map);
+            var explode=c4.getClass().getDeclaredMethod("explode");
+            explode.setAccessible(true);explode.invoke(c4);
+            return;
+        }
+        var types=club.pisquad.minecraft.csgrenades.registery.ModEntities.INSTANCE;
+        var entity=switch(type){
+            case "he" -> types.getHEGRENADE_ENTITY().get().m_20615_(level);
+            case "fire" -> types.getINCENDIARY_ENTITY().get().m_20615_(level);
+            case "molotov" -> types.getMOLOTOV_ENTITY().get().m_20615_(level);
+            default -> throw new IllegalArgumentException(type);
+        };
+        entity.m_5602_(owner);entity.m_146884_(new Vec3(x,18.25,66.5));
+        if(!level.m_7967_(entity))throw new IllegalStateException("fixture rejected");
+    }
     private static void scoreEvent(String side)throws Exception{
         var map=MatchLobby.map();
         var attackers=bots(side);
@@ -56,6 +90,7 @@ final class FormalCheck {
         var mc=Minecraft.m_91087_();
         switch(v[1]){
             case "state" -> {}
+            case "effect" -> effect(p,v[2]);
             case "stale" -> {
                 for(var actor:bots("t")){
                     var stack=new ItemStack(Items.f_42411_);
@@ -116,6 +151,8 @@ final class FormalCheck {
         var result=new JsonObject();
         var map=MatchLobby.map();
         result.addProperty("start",map.isStart);
+        result.addProperty("humanHp",p.m_21223_());
+        result.addProperty("humanMax",p.m_21233_());
         result.addProperty("planted",field(map,"c4")!=null);
         var hud=CSGameHud.getInstance().getDeathMessageHud();
         synchronized(field(hud,"queueLock")){

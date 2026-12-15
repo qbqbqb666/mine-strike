@@ -78,7 +78,7 @@ def check():
             try:
                 suites=sys.argv[2 if installed or candidate else 1:] or ["check_actions","check_decisions","check_interruptions","check_objectives","check_teams"]
                 for suite in suites:
-                    if suite not in ("check_formal","check_match_fixes","check_actions","check_decisions","check_interruptions","check_objectives","check_teams","check_routes","check_dust","check_links","check_round","check_demo","check_demo_long","check_watch","check_awareness","check_coordination","check_economy","check_combat","check_climbs","check_paths","check_tactics","check_endgame","check_cover","check_utility","check_modules","check_personal","check_rally"):raise ValueError(suite)
+                    if suite not in ("check_formal","check_effects","check_match_fixes","check_actions","check_decisions","check_interruptions","check_objectives","check_teams","check_routes","check_dust","check_links","check_round","check_demo","check_demo_long","check_watch","check_awareness","check_coordination","check_economy","check_combat","check_climbs","check_paths","check_tactics","check_endgame","check_cover","check_utility","check_modules","check_personal","check_rally"):raise ValueError(suite)
                     subprocess.run([sys.executable,"-u",str(tests/(suite+".py")),str(game)],check=True)
             finally:
                 client.terminate()

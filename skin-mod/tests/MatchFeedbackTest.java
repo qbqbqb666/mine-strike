@@ -1,5 +1,6 @@
 import dev.minestrike.skins.*;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 import io.netty.buffer.Unpooled;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -13,6 +14,8 @@ public class MatchFeedbackTest {
     private static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
     private static void near(double a,double b,String message){check(Math.abs(a-b)<1e-6,message+": "+a+" != "+b);}
     public static void main(String[] args)throws Exception {
+        equipment();
+        radar();
         near(MatchDamage.units(20,10,20),50,"HUD100 units");near(MatchDamage.units(40,30,40),25,"Edited maximum health");
         near(MatchDamage.units(8,-100,20),40,"No lethal overkill");near(MatchDamage.units(0,-100,20),0,"No repeated post-death damage");
         near(MatchDamage.units(8,12,20),0,"No healing counted");near(MatchDamage.units(20,20,20),0,"Cancelled/fully absorbed damage");
@@ -34,6 +37,48 @@ public class MatchFeedbackTest {
         var sound=BombAudio.Client.plantedSound(BombAudio.LOUD_PLANTED);
         check(sound.m_7904_().toString().equals(BombAudio.LOUD_PLANTED)&&sound.m_8070_()==SoundSource.MASTER&&sound.m_7438_()==SoundInstance.Attenuation.NONE&&sound.m_7796_()&&!sound.m_7775_(),"Direct announcement is MASTER, relative, non-looping and unattenuated");
         System.out.println("PASS: HUD100 damage units, post-armor/overkill/absorption guards, same-map enemies, AP components, bounded packets, fractional snapshots, install dedup and non-positional master playback");
+    }
+    private static void radar() {
+        UUID self=UUID.randomUUID(), other=UUID.randomUUID();
+        var colors=Map.of(self,0xff4dbaff);
+        var pos=new RadarFrame.Player(103.5f,18,88.5f,-30);
+        var players=Map.of(self,pos);
+        for (var frame:List.of(RadarFrame.EMPTY, new RadarFrame(colors,players,self,List.of()),
+                new RadarFrame(colors,players,null,List.of(new RadarFrame.Mark(RadarFrame.Kind.DROPPED,86,69,0))),
+                new RadarFrame(colors,Map.of(),null,List.of(new RadarFrame.Mark(RadarFrame.Kind.PLANTED,103,89,0))))) {
+            var packet=new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                RadarFrame.encode(frame,packet);
+                check(frame.equals(RadarFrame.decode(packet))&&!packet.isReadable(),"Radar packet round trip");
+            } finally {packet.release();}
+        }
+        boolean rejected=false;
+        try {new RadarFrame(colors,Map.of(other,pos),null,List.of());} catch (IllegalArgumentException e) {rejected=true;}
+        check(rejected,"Radar rejects actors outside the team");
+        rejected=false;
+        try {new RadarFrame(colors,players,other,List.of());} catch (IllegalArgumentException e) {rejected=true;}
+        check(rejected,"Radar rejects an unknown carrier");
+        System.out.println("PASS: radar packet lifecycle, objective and teammate isolation");
+    }
+    private static void equipment(){
+        var id=UUID.randomUUID();
+        var gun=new ResourceLocation("mcs2","cs_ak");
+        var flash=new ResourceLocation("csgrenades","flashbang");
+        var smoke=new ResourceLocation("csgrenades","smokegrenade");
+        var loadout=new TeamEquipment.Loadout(gun,List.of(smoke,flash,flash,new ResourceLocation("csgrenades","hegrenade")));
+        var state=new TeamEquipment("ct",Map.of(id,loadout,UUID.randomUUID(),new TeamEquipment.Loadout(null,List.of())));
+        check(loadout.equals(state.visible(id,"ct","ct")),"Own side sees equipped items");
+        check(state.visible(id,"ct","t")==null&&state.visible(id,"t","t")==null&&state.visible(id,"spectator","ct")==null,"Opposite row, stale side and spectators hidden");
+        check(state.visible(UUID.randomUUID(),"ct","ct")==null,"Roster matched by UUID");
+        for(var value:List.of(state,TeamEquipment.EMPTY)){
+            var b=new FriendlyByteBuf(Unpooled.buffer());
+            try{TeamEquipment.encode(value,b);check(TeamEquipment.decode(b).equals(value)&&!b.isReadable(),"Equipment round trip including two flashes and clear packet");}
+            finally{b.release();}
+        }
+        boolean rejected=false;
+        try{new TeamEquipment.Loadout(gun,Collections.nCopies(5,flash));}catch(IllegalArgumentException e){rejected=true;}
+        check(rejected,"At most four item icons");
+        System.out.println("PASS: team equipment side and UUID filtering, roster clear, icon capacity and network round trip");
     }
     private static byte[] bytes(String name)throws Exception{try(var in=MatchFeedbackTest.class.getClassLoader().getResourceAsStream(name.replace('.','/')+".class")){return in.readAllBytes();}}
     private static long calls(MethodNode m,String suffix){return Arrays.stream(m.instructions.toArray()).filter(i->i instanceof MethodInsnNode c&&c.name.endsWith(suffix)).count();}

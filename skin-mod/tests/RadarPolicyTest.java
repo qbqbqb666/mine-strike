@@ -22,6 +22,33 @@ public class RadarPolicyTest {
         RadarPolicy outside = new RadarPolicy(false, Set.of());
         check(outside.visible(self, enemy) && outside.visible(self, teammate), "Outside a match preserves original radar choices");
         RadarPolicy reconnect = new RadarPolicy(true, Set.of());
+        var colors = new RadarPolicy.Colors();
+        var team = new ArrayList<>(List.of(self, teammate, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
+        var first = colors.team(team);
+        check(new HashSet<>(first.values()).size() == 5, "Five unique team colors");
+        Collections.reverse(team);
+        check(first.equals(colors.team(team)), "Roster and scoreboard sorting cannot change colors");
+        team.remove(self);
+        check(first.get(teammate).equals(colors.team(team).get(teammate)), "Disconnect preserves remaining colors");
+        var other = List.of(enemy, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        check(new HashSet<>(colors.team(other).values()).size() == 5, "Each team has all five colors");
+        team.add(self);
+        check(first.equals(colors.team(team)), "Reconnect and halftime retain the same UUID colors");
+        System.out.println("PASS: five Dust2 colors, reordered seats, two teams, reconnect and halftime");
+        for (int y : new int[]{108, 416}) {
+            var icons = new ArrayList<RadarPolicy.Point>();
+            icons.add(new RadarPolicy.Point(197,y,17));
+            for (int i=0; i<4; i++) {
+                var p = new RadarPolicy.Point(197,y,13).separate(icons);
+                for (var icon : icons)
+                    check(Math.hypot(p.x()-icon.x(),p.y()-icon.y()) >= p.radius()+icon.radius(), "Overlapping spawn icons");
+                check(p.y()<=419, "Shifted marker stays on map");
+                icons.add(p);
+            }
+            var free = new RadarPolicy.Point(50,180,13);
+            check(free.separate(icons).equals(free), "Isolated markers stay on their exact coordinates");
+        }
+        System.out.println("PASS: five overlapping radar markers at both spawns and isolated coordinates");
         check(!reconnect.visible(self, teammate), "Reconnect hides other players until fresh server state arrives");
         System.out.println("PASS: teammate-only UUID policy, enemy/unknown tracking, spectator ownership, switching, unselected, outside-match and reconnect defaults");
     }

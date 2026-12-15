@@ -27,10 +27,8 @@ final class ObjectivePlan {
         long left=device.getFuse();
         String zone=plan.map.zones.get(plan.room.installed);
         if(!plan.ct){
-            double health=plan.bot.m_21223_();
-            int margin=130+(int)Math.ceil(70*(1-health/plan.bot.m_21233_()));
-            if(plan.job!=null&&plan.job.goal()==Goal.WITHDRAW||left<=margin&&bomb.damage(plan.bot)>=health*.65)return plan.survival.withdraw(bomb,"escape");
-            return plan.post("postplant",zone);
+            Job escape=plan.survival.withdraw(bomb,"escape");
+            return escape!=null?escape:plan.post("postplant",zone);
         }
         if(plan.job==null&&!plan.bot.m_20096_())return null;
         if(device.getDemolisher()!=null){

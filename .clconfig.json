@@ -3,5 +3,5 @@
   "jvmArguments" : [
 
   ],
-  "jvmHeapSize" : 4096
+  "jvmHeapSize" : 16000
 }

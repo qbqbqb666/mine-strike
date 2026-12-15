@@ -100,7 +100,7 @@ public class ReloadViewTest {
             check(present,"Coexisting installed reload hook: "+hook);
         }
         for(var entry:Map.of(
-                "com.tacz.guns.client.input.AimKey",List.of("minestrike$intent","onAimPressInject"),
+                "com.tacz.guns.client.input.AimKey",List.of("minestrike$intent","minestrike$zoomPress","onAimPressInject"),
                 "com.tacz.guns.client.gameplay.LocalPlayerDraw",List.of("minestrike$draw","modifyDrawTime","modifyPutAwayTime","tacztweaks$resetData")).entrySet()) {
             var joint=new ClassNode();new ClassReader(transformer.transformClassBytes(entry.getKey(),entry.getKey(),resource(entry.getKey()))).accept(joint,0);
             for(String hook:entry.getValue()) {
@@ -119,7 +119,7 @@ public class ReloadViewTest {
             "com.tacz.guns.client.gameplay.LocalPlayerReload",List.of("minestrike$reload","minestrike$cancel"),
             "com.tacz.guns.client.renderer.item.AnimateGeoItemRenderer",List.of("minestrike$camera"),
             "com.tacz.guns.client.renderer.item.GunItemRendererWrapper",List.of("minestrike$camera"),
-            "com.tacz.guns.client.event.FirstPersonRenderGunEvent",List.of("minestrike$align"));
+            "com.tacz.guns.client.event.FirstPersonRenderGunEvent",List.of("minestrike$align","minestrike$ssgFrame","minestrike$ssgPosition"));
         for(var entry:targets.entrySet()) {
             var original=new ClassNode();var actual=new ClassNode();byte[] before=resource(entry.getKey());
             new ClassReader(before).accept(original,0);

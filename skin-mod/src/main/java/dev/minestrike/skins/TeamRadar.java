@@ -33,8 +33,10 @@ public final class TeamRadar {
             sent.put(player.m_20148_(), state);
         }
     }
-    @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) { if (event.phase == TickEvent.Phase.END) sync(); }
+    @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) { sync(); RoundRadar.tick(); }
+    }
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) { sent.remove(event.getEntity().m_20148_()); sync(); }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) { sent.remove(event.getEntity().m_20148_()); }
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { sent.clear(); }
+    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { sent.clear(); RoundRadar.stop(); }
 }

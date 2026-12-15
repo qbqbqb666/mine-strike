@@ -157,6 +157,14 @@ final class PersonalShop {
             }
         }
     }
+    static List<String> extras(boolean ct,Random rng){
+        var items=new ArrayList<String>();
+        if(rng.nextInt(100)<60)items.add("hegrenade");
+        if(rng.nextInt(100)<45)items.add(ct?"incendiary":"molotov");
+        Collections.shuffle(items,rng);
+        if(rng.nextInt(100)<13)items.add("decoy");
+        return items;
+    }
     private Offer supply(int available,PersonalPlan plan){
         if(supplied||!owns(PersonalShop::vest))return null;
         boolean limited=orders.budget.equals("limited");
@@ -171,22 +179,28 @@ final class PersonalShop {
             return (key.equals("smokegrenade")||key.equals("flashbang"))&&!owns(it->id(it).equals(key));
         });
         options.removeIf(o->o.cost>available);
-        if(options.isEmpty())return null;
+        int remaining=available;
         if(options.size()==2){
             int smoke=plan.economy.smokePreference();
             var preferred=random.nextInt(100)<smoke?"smokegrenade":"flashbang";
             if(!options.get(0).id.equals(preferred))Collections.swap(options,0,1);
-            if(!limited&&options.get(0).cost+options.get(1).cost<=available&&random.nextInt(100)<65)
-                cart.add(options.get(1));
         }
-        if(!limited&&random.nextInt(100)<40){
-            int left=available-options.get(0).cost-cart.stream().mapToInt(Offer::cost).sum();
-            var extra=Set.of("hegrenade",plan.ct?"incendiary":"molotov","decoy");
-            var items=offers(ItemType.THROWABLE,s->extra.contains(id(s))&&!owns(it->id(it).equals(id(s))));
-            items.removeIf(o->o.cost>left);
-            if(!items.isEmpty())cart.add(items.get(random.nextInt(items.size())));
+        int free=4-player.m_150109_().m_36022_(DropType.THROW.itemMatch(),0,player.f_36095_.m_39730_());
+        for(int i=0;i<options.size()&&free>0;i++){
+            var item=options.get(i);
+            if(item.cost>remaining||i>0&&(limited||random.nextInt(100)>=65))break;
+            cart.add(item);remaining-=item.cost;free--;
         }
-        return options.get(0);
+        if(!limited&&free>0){
+            for(String key:extras(plan.ct,random)){
+                if(free<=0)break;
+                if(owns(it->id(it).equals(key)))continue;
+                var item=cheapest(ItemType.THROWABLE,s->id(s).equals(key));
+                if(item==null||item.cost>remaining)continue;
+                cart.add(item);remaining-=item.cost;free--;
+            }
+        }
+        return cart.poll();
     }
     String tick(long now,String utility){
         if(orders.budget.isEmpty()||now>orders.budgetUntil)return "";

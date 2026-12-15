@@ -4,7 +4,7 @@ import com.phasetranscrystal.blockoffensive.map.shop.ItemType;
 import com.phasetranscrystal.fpsmatch.common.client.screen.EditShopSlotMenu;
 import com.phasetranscrystal.fpsmatch.core.shop.FPSMShop;
 import com.phasetranscrystal.fpsmatch.core.shop.slot.ShopSlot;
-import dev.minestrike.skins.mixin.ShopSlotMenuAccess;
+import dev.minestrike.skins.mixin.fpsmatch.shop.editor.ShopSlotMenuAccess;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;

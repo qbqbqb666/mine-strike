@@ -119,7 +119,7 @@ public class AimTimingTest {
         }
         String controller="com.tacz.guns.api.client.animation.AnimationController";var actual=new ClassNode();
         new ClassReader(transformer.transformClassBytes(controller,controller,resource(controller))).accept(actual,0);
-        check(actual.interfaces.contains("dev/minestrike/skins/mixin/TaczReloadViewMixin$Tracks"),"Read actual full track list when native updating-track filter is null");
+        check(actual.interfaces.contains("dev/minestrike/skins/mixin/tacz/reload/AnimationTracksAccess"),"Read actual full track list when native updating-track filter is null");
         System.out.println("PASS: real TaCZ client/server and Superb opening timing Mixins, native closing/conditions retained and complete animation-track accessor");
     }
 }

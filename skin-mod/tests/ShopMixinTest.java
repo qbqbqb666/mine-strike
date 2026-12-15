@@ -71,6 +71,11 @@ public class ShopMixinTest {
         return methodCode(method).replaceAll("(?m)^    (ALOAD|ASTORE) [0-9]+\\R|^    SWAP\\R", "");
     }
     public static void main(String[] args)throws Exception {
+        if (BombDamage.playerScale(4, net.minecraft.world.Difficulty.PEACEFUL) != 0
+                || BombDamage.playerScale(4, net.minecraft.world.Difficulty.EASY) != 3
+                || BombDamage.playerScale(4, net.minecraft.world.Difficulty.NORMAL) != 4
+                || BombDamage.playerScale(4, net.minecraft.world.Difficulty.HARD) != 6)
+            throw new AssertionError("Bot C4 scaling differs from Player.hurt");
         for (float health : new float[]{20, 40, 100}) {
             float previous = Float.POSITIVE_INFINITY;
             for (double distance = 0; distance < 56; distance += .125) {
@@ -127,6 +132,7 @@ public class ShopMixinTest {
         AimTimingTest.mixins(transformer);
         ReloadViewTest.mixins(transformer);
         AimActionsTest.mixins(transformer);
+        ScopeViewTest.mixins(transformer);
         PlayerShapeTest.mixins(transformer);
         AgentTest.mixins(transformer);
         CombatSettingsTest.mixins(transformer);
@@ -364,8 +370,9 @@ public class ShopMixinTest {
             }
         }
         if (nativeHurt != 1 || policy != 1 || !guards.contains(prefix.replace('.', '/') + "blockoffensive/entity/CompositionC4Entity")
-                || !guards.contains("net/minecraft/server/level/ServerPlayer"))
-            throw new AssertionError("C4 damage must be restricted to C4/server players and use one native hurt call");
+                || !guards.contains("net/minecraft/server/level/ServerPlayer")
+                || !guards.contains("dev/minestrike/skins/BombDamage$PlayerBody"))
+            throw new AssertionError("C4 damage must cover server players and bot bodies with one native hurt call");
         System.out.println("PASS: real C4 explosion Mixin, single native damage call, C4/player guards and unchanged explosion flow");
         ClassNode trailNode = new ClassNode(); new ClassReader(resource("dev.minestrike.skins.BulletTrails")).accept(trailNode, 0);
         MethodNode spawnedTrail = trailNode.methods.stream().filter(m -> m.name.equals("spawned")).findFirst().orElseThrow();
@@ -456,13 +463,27 @@ public class ShopMixinTest {
         new ClassReader(transformer.transformClassBytes(overlayTarget, overlayTarget, resource(overlayTarget))).accept(actualOverlay, 0);
         for (MethodNode method : originalOverlay.methods) {
             MethodNode actual = actualOverlay.methods.stream().filter(m -> m.name.equals(method.name) && m.desc.equals(method.desc)).findFirst().orElseThrow();
+            if (method.name.equals("renderAvatarRow")) {
+                int offsets = 0;
+                for (AbstractInsnNode instruction : actual.instructions) if (instruction instanceof MethodInsnNode call
+                        && call.name.contains("minestrike$belowEquipment")) offsets++;
+                if (offsets != 1 || !methodCode(actual).contains("drawPlayerMoney") || !methodCode(actual).contains("drawPlayerKills")
+                        || !methodCode(actual).contains("drawSmoothHealthBar"))
+                    throw new AssertionError("Equipment must reserve one row and preserve avatar stats");
+                continue;
+            }
             if (!method.name.equals("render")) {
                 if (!methodCode(method).equals(methodCode(actual))) throw new AssertionError("C4 HUD changed unrelated overlay method: " + method.name);
                 continue;
             }
-            int hooks = 0;
-            for (AbstractInsnNode instruction : actual.instructions) if (instruction instanceof MethodInsnNode call
-                    && call.name.contains("minestrike$bombIcon")) hooks++;
+            int hooks = 0, rows = 0;
+            for (AbstractInsnNode instruction : actual.instructions) if (instruction instanceof MethodInsnNode call) {
+                if (call.name.contains("minestrike$bombIcon")) hooks++;
+                if (call.name.contains("minestrike$markDeaths")) rows++;
+            }
+            if (rows != 2 || actualOverlay.methods.stream().noneMatch(m -> m.name.contains("minestrike$markDeaths")
+                    && methodCode(m).contains("TeamEquipmentHud.draw") && methodCode(m).contains("isLivingNoOnlineCheck")))
+                throw new AssertionError("Both avatar rows must use living state and equipment");
             if (hooks == 0) throw new AssertionError("C4 HUD timer drawing hook missing");
         }
         MethodNode iconHook = actualOverlay.methods.stream().filter(m -> m.name.contains("minestrike$bombIcon")).findFirst().orElseThrow();

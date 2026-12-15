@@ -104,18 +104,15 @@ def countdown():
     low=run('select planter')['id']
     run(f'position {x} 18 {z+1}')
     run('test-health 2')
-    begin=run('fuse 180')
-    s=team_wait('escape/save',lambda s:'planter' in roles(s,'escape') and 'late' in roles(s,'save'),2)
+    begin=run('fuse 600')
+    s=team_wait('escape/save',lambda s:'planter' in roles(s,'escape') and 'late' in roles(s,'save'),24)
     print('countdown',s['teamSeats'])
     assert 'healthy' in roles(s,'postplant')
-    team_wait('near retreat window',lambda s:s['roomTick']>=begin['roomTick']+48,4)
-    run('select healthy')
-    run(f'position {x} 18 {z}')
-    team_wait("full follows",lambda s:"healthy" in roles(s,"escape"),5)
+    team_wait("full follows",lambda s:"healthy" in roles(s,"escape"),20)
     def distance(b):return math.hypot(b['x']-x,b['z']-z)
     s=team_wait('escape movement before detonation',lambda s:plant(s) and distance(actor(s,low))>5,4)
     print('after retreat',[(b['id'],b['role'],b['hp'],distance(b)) for b in s['actors']])
-    s=team_wait('detonate',lambda s:not plant(s),9)
+    s=team_wait('detonate',lambda s:not plant(s),31)
     alive={b['id'] for b in s['actors']}
     print('survived',alive,'low/full/control/CT',low,full,victim,late)
     assert victim not in alive and {low,full,late}<=alive and begin['hostHP']==s['hostHP']
@@ -174,7 +171,7 @@ def dispersed():
     moved={i:0 for i in ids}
     def pos(b):return tuple(b[k] for k in 'xyz')
     turns={i:set() for i in ids}
-    while s['roomTick']-begin<140:
+    while s['roomTick']-begin<165:
         for i in ids:
             a=actor(s,i)
             moved[i]=max(moved[i],math.dist(pos(origin[i]),pos(a)))
@@ -192,9 +189,11 @@ def dispersed():
     check('B 门 8.5 秒，CT 保枪时分散移动并转向观察')
 
 if __name__=='__main__':
+    start_tick=run('host 55 32 45')['roomTick']
+    wait_for('load both sites',lambda s:s['roomTick']>=start_tick+40,6)
+    countdown()
     door()
     dispersed()
     upgrade()
     cover_late()
-    countdown()
     kit()

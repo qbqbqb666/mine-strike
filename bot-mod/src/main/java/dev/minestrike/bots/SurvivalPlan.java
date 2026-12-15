@@ -21,7 +21,7 @@ final class SurvivalPlan {
     }
     private boolean safeSpot(PracticeBomb bomb,Vec3 point){
         Vec3 origin=bomb.device.m_20182_();
-        return point.m_82557_(origin)>=144&&bomb.damage(point,exposure(point,origin))<p.bot.m_21223_()*.65;
+        return point.m_82557_(origin)>=144&&bomb.damage(point,p.bot)<p.bot.m_21223_()*.65;
     }
     Job save(PracticeBomb bomb){
         Vec3 here=p.bot.m_20182_(),origin=bomb.device.m_20182_();
@@ -79,40 +79,32 @@ final class SurvivalPlan {
     }
     Job withdraw(PracticeBomb bomb,String role){
         Vec3 here=p.bot.m_20182_(),origin=bomb.device.m_20182_();
-        if(p.job!=null&&p.job.goal()==Goal.WITHDRAW&&p.eligible(p.job)){
+        double hp=p.bot.m_21223_();
+        boolean leaving=p.job!=null&&p.job.goal()==Goal.WITHDRAW;
+        if(leaving&&p.eligible(p.job)){
             var destination=p.map.points.get(p.job.node());
-            if(here.m_82557_(destination)>1||bomb.damage(p.bot)<p.bot.m_21223_()){
-                return p.job;
-            }
+            if(safeSpot(bomb,here)||here.m_82557_(destination)>1&&safeSpot(bomb,destination))return p.job;
             p.failed.put(p.job,p.room.now()+100);
         }
-        double hp=p.bot.m_21223_(),left=bomb.device.getFuse();
-        String key=p.map.cell(here);
-        double best=Double.POSITIVE_INFINITY;
-        if(bomb.damage(p.bot)>=hp*.65||here.m_82554_(origin)<12){
-            int nearest=p.map.nearest(here);
-            for(int i=0;i<p.map.nodes.size();i++){
-                Vec3 point=p.map.nodes.get(i);
-                double distance=point.m_82554_(origin);
-                if(i==nearest||distance<=here.m_82554_(origin)+1||here.m_82554_(point)>48)continue;
-                String node=p.map.labels.get(i);
-                if(!p.eligible(new Job(role,Goal.WITHDRAW,node)))continue;
-                double path=p.map.distance(here,point);
-                if(path>55)continue;
-                Vec3 approach=point.m_82549_(here.m_82546_(point).m_82541_());
-                float damage=Math.max(bomb.damage(point,exposure(point,origin)),bomb.damage(approach,exposure(approach,origin)));
-                double cost=Math.max(0,damage-hp*.6)*3+Math.max(0,path*5-left+8)
-                    +path*.65+Math.max(0,21-distance)+(p.occupied.contains(node)?4:0);
-                if(cost>=best)continue;
-                if(damage<hp){
-                    var route=p.bot.m_21573_().m_26524_(point.f_82479_,point.f_82480_,point.f_82481_,0);
-                    if(route==null||!route.m_77403_()||!p.bot.within(route))cost+=50;
-                    else cost+=Math.max(0,route.m_77398_()*5-left+8);
-                }
-                if(cost<best){best=cost;key=node;}
-            }
+        if(!p.ct&&!leaving&&safeSpot(bomb,here))return null;
+        int nearest=p.map.nearest(here);
+        double[] paths=p.map.lengths(nearest);
+        double offset=here.m_82554_(p.map.nodes.get(nearest)),distance=here.m_82554_(origin);
+        double best=Double.POSITIVE_INFINITY,travel=0;
+        Job result=null;
+        for(int i=0;i<paths.length;i++){
+            Vec3 point=p.map.nodes.get(i);
+            if(!Double.isFinite(paths[i])||point.m_82554_(origin)<=distance||p.map.excluded.contains(point))continue;
+            String key=p.map.labels.get(i);
+            double cost=paths[i]+(p.occupied.contains(key)?4:0);
+            if(cost>=best||bomb.damage(point.m_82554_(origin)-1,p.bot)>=hp*.65)continue;
+            Job candidate=new Job(role,Goal.WITHDRAW,key);
+            if(!p.eligible(candidate))continue;
+            best=cost;travel=offset+paths[i];result=candidate;
         }
-        return new Job(role,Goal.WITHDRAW,key);
+        double margin=Math.max(130,travel*5+35)+70*(1-hp/p.bot.m_21233_());
+        if(!p.ct&&!leaving&&bomb.device.getFuse()>margin)return null;
+        return result!=null?result:guard(role,p.map.cell(here));
     }
     Job preserve(){
         if(p.job!=null&&p.job.role().equals("save")&&p.eligible(p.job))return p.job;

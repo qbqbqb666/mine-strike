@@ -99,6 +99,7 @@ public final class BotEvents {
     @SubscribeEvent public static void stopping(ServerStoppingEvent e) { OfficialMatch.stop();TeamDispatch.clear();TestSessions.stop(e.getServer()); }
     @SubscribeEvent public static void rosters(TickEvent.ServerTickEvent e) {
         if (e.phase == TickEvent.Phase.END && e.getServer().m_129921_() % 5 == 0) {TestSessions.syncRosters(e.getServer());TeamDispatch.tick(e.getServer());OfficialMatch.tick();DustDemo.tickAll();}
+        if(e.phase==TickEvent.Phase.END)TeamDispatch.effects();
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if(e.phase==TickEvent.Phase.END&&e.player instanceof ServerPlayer p&&TestSessions.active(p)) {
@@ -116,6 +117,11 @@ public final class BotEvents {
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void hurt(LivingHurtEvent e) {
         Entity attacker=e.getSource().m_7639_();String a=attacker instanceof LivingEntity l?TestSessions.team(l):"";
         String b=TestSessions.team(e.getEntity());
+        if(attacker instanceof TestBot bot&&bot.player!=null&&bot.player.official()&&bot==e.getEntity()){
+            var types=club.pisquad.minecraft.csgrenades.registery.ModDamageType.INSTANCE;
+            if(e.getSource().m_276093_(types.getHEGRENADE_EXPLOSION())||e.getSource().m_276093_(types.getINCENDIARY_FIRE())
+                    ||e.getSource().m_276093_(types.getMOLOTOV_FIRE()))return;
+        }
         if((attacker instanceof TestBot||attacker instanceof BotPlayer)&&b.isEmpty())e.setCanceled(true);
         else if(!a.isEmpty()&&a.equals(b)&&(attacker instanceof TestBot||attacker instanceof BotPlayer
                 ||e.getEntity() instanceof TestBot||attacker instanceof ServerPlayer p&&TestSessions.active(p)))e.setCanceled(true);

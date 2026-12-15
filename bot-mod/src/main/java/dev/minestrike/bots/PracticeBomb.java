@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Explosion;
+import dev.minestrike.skins.BombDamage;
 import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
@@ -60,15 +60,14 @@ final class PracticeBomb extends BaseMap implements BlastModeMap<PracticeBomb> {
             && held.m_41783_()!=null && epoch.equals(held.m_41783_().m_128461_("MineStrikePracticeBomb"))
             && p.body.m_20096_() && checkPlayerIsInBombArea(p);
     }
-    float damage(Vec3 pos,float exposure){
-        double diameter=device.getExplosionRadius()*2.0;
-        double distance=pos.m_82554_(device.m_20182_());
-        if(distance>=diameter)return 0;
-        double impact=(1-distance/diameter)*exposure;
-        return (int)((impact*impact+impact)*3.5*diameter+1);
+    float damage(Vec3 pos,TestBot bot){
+        return damage(pos.m_82554_(device.m_20182_()),bot);
+    }
+    float damage(double distance,TestBot bot){
+        return BombDamage.playerScale(BombDamage.amount(distance,bot.m_21233_()),bot.m_9236_().m_46791_());
     }
     float damage(TestBot bot){
-        return damage(bot.m_20182_(),Explosion.m_46064_(device.m_20182_(),bot));
+        return damage(bot.m_20182_(),bot);
     }
     private void settleBlast(){
         Vec3 at=device.m_20182_();

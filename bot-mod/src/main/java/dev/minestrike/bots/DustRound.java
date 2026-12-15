@@ -77,8 +77,7 @@ final class DustRound {
         if(!(item instanceof FlashBangEntity||item instanceof SmokeGrenadeEntity)
                 ||!room.official&&!room.epoch.equals(item.getPersistentData().m_128461_("MineStrikeTestSession")))return;
         if(item instanceof FlashBangEntity flash)flashes.add(flash);
-        if(item instanceof SmokeGrenadeEntity smoke&&!clouds.containsKey(smoke)&&!smoke.getSpreadBlocks().isEmpty())
-            clouds.put(smoke,new HashSet<>(smoke.getSpreadBlocks()));
+        if(item instanceof SmokeGrenadeEntity smoke)clouds.computeIfAbsent(smoke,s->new HashSet<>());
     }
     boolean obscured(Vec3 from,Vec3 to){
         if(clouds.isEmpty())return false;
@@ -91,13 +90,21 @@ final class DustRound {
         }
         return false;
     }
-    void update(){
+    void effects(){
         clouds.keySet().removeIf(e->!e.m_6084_());
+        clouds.forEach((e,cells)->{
+            var blocks=e.getSpreadBlocks();
+            if(blocks.size()!=cells.size()||!cells.containsAll(blocks)){
+                cells.clear();cells.addAll(blocks);
+            }
+        });
         flashes.removeIf(f->{
             boolean fired=f.m_20088_().m_135370_(CounterStrikeGrenadeEntity.Companion.isExplodedAccessor());
             if(fired)for(var b:room.seats.values())if(b.brain.enabled)b.brain.flash(f.m_20182_());
             return fired||!f.m_6084_();
         });
+    }
+    void update(){
         long now=room.now();
         regroup.clearAbsent(room.seats.keySet(),now);
         t.intel.update(now,ct.alive);ct.intel.update(now,t.alive);

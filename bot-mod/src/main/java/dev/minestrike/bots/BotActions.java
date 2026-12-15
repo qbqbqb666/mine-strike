@@ -142,7 +142,7 @@ final class BotActions {
     }
     private boolean visible(LivingEntity l) {
         return l!=bot&&l.m_6084_()&&l.m_9236_()==bot.m_9236_()&&bot.m_20280_(l)<=1600
-            &&!TestSessions.team(l).isEmpty()&&bot.m_142582_(l);
+            &&!TestSessions.team(l).isEmpty()&&bot.m_142582_(l)&&!bot.brain.vision.blocked(l);
     }
     private void rotate(float yaw,float pitch) {
         bot.m_146922_(yaw);bot.m_146926_(pitch);bot.f_20885_=yaw;bot.f_20883_=yaw;p.syncPose();

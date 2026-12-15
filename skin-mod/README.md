@@ -1,5 +1,7 @@
 # Mine Strike Skins
 
+[补丁索引](PATCHES.md) 按目标模组和功能列出每个 Mixin 的源码、作用和注册范围。 [右键切镜](PATCHES.md#右键切镜) 说明 AWP 和 SSG 69 的两档输入逻辑。
+
 ## 0.8.2 开发基线（2026-12-09）
 
 按当前 PCL 运行内容同步：移除 Simple Voice Chat 2.6.18，纳入音频与弹道客户端配置，固定现有声音增强和自己／他人统一曳光参数。剩余53个模组JAR与PCL一致，自制模组仍为0.1.0、主协议8，保留AH-6最大生命1000等现有功能。
@@ -112,7 +114,7 @@ MatchMovement.Client 在客户端 ComputeFovModifierEvent 的 LOWEST 优先级�
 
 换弹退出 ADS，回到普通第一人称；完成后保持普通视角，需要手动重新开镜。换弹期间阻止重新进入 ADS；按住瞄准键时需松开再按。换弹优先取消拉栓自动恢复；主动取消瞄准、切枪、死亡、切换世界／玩家或视角都会清除恢复请求。TaCZ 按住／切换瞄准输入使用暂存的用户意图，防止临时退镜被自动按键逻辑立即覆盖；Superb 继续调用原按下／释放入口及其原发包和锁定清理。
 
-保留此前切枪及动作收尾的瞄具几何补偿、相机清理、独立手部／弹匣／枪栓动画和只读轨道 accessor。开火、换弹、拉栓、切枪冷却及战斗数值不变；不修改原 JAR、加密枪包、地图基准、商品价格或弹量。入口：AimActions、AimReturnState、AimActionsMixin、AimTiming、AimAnimations、AimTimingMixin，以及 TaczReloadView 和已有补偿层。
+保留此前切枪及动作收尾的瞄具几何补偿、相机清理、独立手部／弹匣／枪栓动画和只读轨道 accessor。开火、换弹、拉栓、切枪冷却及战斗数值不变；不修改原 JAR、加密枪包、地图基准、商品价格或弹量。入口：AimActions、AimReturnState、`mixin/tacz/aim`、`mixin/superbwarfare/aim`、AimTiming、AimAnimations，以及 TaczReloadView 和已有补偿层。
 
 verify.py 覆盖拉栓退镜与单次恢复、腰射、主动取消、换弹覆盖、完成后手动重瞄、按住／切换输入及上下文清理；真实 Mixin 转换验证 TaCZ 瞄准／按键／切枪、Superb 射击／瞄准接入和原包／动画／音效调用保留。原枪包基准、250ms 不同帧率推进、原退镜速度、300 组骨骼矩阵、TaCZ Tweaks／TACZ-addon 联合转换及既有商店、比赛、外观、音频与曳光检查继续执行。
 
@@ -126,7 +128,7 @@ verify.py 覆盖拉栓退镜与单次恢复、腰射、主动取消、换弹覆�
 
 开镜换弹期间世界与手持模型使用同一权重衰减枪包 camera 动画旋转，仍保留相机动画清理、原射击后坐力及其他镜头模组流程。在原第一人称动画约束入口之后，用武器瞄具安装路径（机瞄使用 iron sight、安装／内置瞄具使用 scope mount）的静态矩阵乘动态矩阵逆，补偿整体枪体运动；缺少瞄具路径时尝试原约束路径，无路径或奇异矩阵时保留原约束结果。手部、弹匣等独立子骨骼继续播放，不持久修改共享模型；同步更新绘制法线，枪口渲染缓存沿用同一最终绘制矩阵。
 
-入口：ReloadViewState、ReloadAlignment、TaczReloadView、TaczReloadViewMixin（仅 client 注册）。适用于已安装 TaCZ 1.1.8-hotfix；其他自定义枪包的瞄具内部独立动画、异常骨骼布局、切换倍率、光影和第三方额外位移仍需实测，不能根据几何检查声称所有穿模已完全消除。
+入口：ReloadViewState、ReloadAlignment、TaczReloadView、`mixin/tacz/reload`（仅 client 注册）。适用于已安装 TaCZ 1.1.8-hotfix；其他自定义枪包的瞄具内部独立动画、异常骨骼布局、切换倍率、光影和第三方额外位移仍需实测，不能根据几何检查声称所有穿模已完全消除。
 
 自动检查验证进出换弹／取消／上下文切换／瞄准权重、不同帧率、300 组与实际 BedrockPart 变换一致的骨骼路径补偿、完整瞄具位置及旋转、法线、左手镜像及不修改骨骼；真实 Mixin 引擎检查换弹／取消、世界／手持镜头和第一人称约束接入，逐方法核对原模组所有原调用保留（约束调用通过包装保留）。另使用安装包内嵌的 MixinExtras，对 TaCZ Tweaks 和 TACZ-addon 换弹 Mixin 做联合转换，确认各自接入共存。完整 verify.py 同时回归商店弹量、比赛、外观、音频和曳光等已有功能。
 
@@ -152,7 +154,7 @@ F6 原看板新增“MVP 音乐”类别，与武器／探员一同保存。列�
 
 MVP 面板下增加同宽音乐信息条：像素音乐盒 logo 后显示“正在播放：<JSON 名称>”。通过原 `FPSClientMusicManager` 实际交给 SoundManager 的 SoundInstance 记录曲目，只在音频仍活跃且 MVP 面板内容已展开时显示；停止、新曲、声音自然结束或退出连接后隐藏／替换。不根据观看者自己的选择推测曲名，不改音量、声音构造、播放类别和原停止流程。无音乐或未知曲目不显示该行。
 
-logo 使用内置 imagegen 制作，资源为 `assets/minestrike_skins/textures/gui/mvp-music-box.png`，原提示词与来源见 `art/mvp-music/icon-generation.json`。MusicBoxes 负责 JSON 列表及原玩家音乐记录；MvpMusicHud、MvpMusicMixin 负责实际播放状态和 MVP 面板附加行，MvpMusicAccess 提供原音乐表访问。只在自制扩展新增代码和资源，不改原模组 JAR。
+logo 使用内置 imagegen 制作，资源为 `assets/minestrike_skins/textures/gui/mvp-music-box.png`，原提示词与来源见 `art/mvp-music/icon-generation.json`。MusicBoxes 负责 JSON 列表及原玩家音乐记录；MvpMusicHud、MvpMusicPlayerMixin、MvpMusicPanelMixin 负责实际播放状态和 MVP 面板附加行，MvpMusicAccess 提供原音乐表访问。只在自制扩展新增代码和资源，不改原模组 JAR。
 
 完整 verify.py 验证旧功能、音乐列表／名字／UUID 隔离／默认保留与不播放、播放标签状态、常见分辨率布局，以及真实 Mixin 对原音乐表、播放／停止、MVP 面板的接入和原调用保留；自动检查不等于画面及听感验收。完成后备份并同步仓库和 PCL 的自制 JAR，不覆盖各自个人音乐记录，不保存地图基准，不提交或推送。
 
@@ -184,7 +186,7 @@ TaCZ／Superb Warfare 普通枪弹在原命中方法内将最终 AABB 射线检�
 
 保留此前经游戏日志定位的 Oculus 兼容：其 `copyEntity.ModelPartMixin.onRender` 会取消原方法并转向 Embeddium 缓存长方体绘制，原方法内部的比例处理会被绕过。已标记的玩家与玩家原版护甲部件先走独立绘制入口，非玩家部件仍走原快速路径，不改 Oculus／Embeddium 配置或 JAR。首次绘制每种部件输出一次 `[player-shape] shape=... route=scoped-modelpart bodyScale=0.65 armScale=0.65 bodyHeight=0.85 headScale=0.55 head=cube`，用于验收核对。
 
-`PlayerShape.java` 集中定义比例、脚底基准及持物补偿，`PlayerShapeMixin` 接入玩家模型／部件／原版护甲／头戴物品，`PlayerArmorShapeMixin` 适配 LRArmor。本次只改视觉，不改相机高度、真实碰撞箱、受击／爆头判定、生命值或移动速度；版本仍为 0.1.0，协议仍为 8。
+`PlayerShape.java` 集中定义比例、脚底基准及持物补偿，`mixin/minecraft/player` 接入玩家模型／部件／原版护甲／头戴物品，`PlayerArmorShapeMixin` 适配 LRArmor。本次只改视觉，不改相机高度、真实碰撞箱、受击／爆头判定、生命值或移动速度；版本仍为 0.1.0，协议仍为 8。
 
 完整 verify.py 保留已有检查，并验证方头六面和 55% 大小、身体与双臂 65% 宽厚／85% 纵向、两侧肩部衔接、颈部／髋部移动、实际绘制的腿脚保持 Y=24、躯干与腿在同一髋部连接、握持位置补偿且武器坐标基不缩放、隐藏状态和矩阵恢复。联合应用安装版 Oculus、PlayerAnimator 与 TaCZ 模型 Mixin，并用支持 Embeddium VertexBufferWriter 的消费者执行绘制，避免快速路径绕过。自动检查不是游戏画面验收。
 
@@ -281,7 +283,7 @@ Modern UI 给出的预览区域尺寸是物理像素，绘制前除以 GUI scale
 - `SkinCatalog.java`：分类、ID 白名单与基础装备匹配。
 - `SkinStore.java`：按 UUID 保存 JSON，原子替换文件。
 - `MineStrikeSkins.java`：服务器数据、个人商店、退款匹配、比赛快照。
-- `mixin/CSGameMapMixin.java`：开局锁定、重置解锁、每回合初始装备替换。
+- `mixin/blockoffensive/match/CSGameMapMixin.java`：开局锁定、重置解锁、每回合初始装备替换。
 
 死亡后新回合及换边走 `CSGameMap.lambda$cleanupMap$66` 中的 `GiveStartKitsMap.givePlayerKits`。
 补丁在原方法清空并发完初始装备后应用玩家皮肤，再同步背包；存活玩家保留装备的分支不会重染拾取的武器。

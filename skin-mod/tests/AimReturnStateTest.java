@@ -6,6 +6,23 @@ public class AimReturnStateTest {
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
     public static void main(String[] args) {
         var state = new AimReturnState();
+        for (String gun : new String[]{"mcs2:cs_awp", "mcs2:cs_awp_fade", "mcs2:cs_awp_dragon_lore", "daffas_arsenal:ssg69"})
+            check(state.canChangeZoom(gun), "Enable two-stage zoom for " + gun);
+        for (String gun : new String[]{"ronmc:g36c", "maxstuff:aug_a2", "tacz:ai_awp", "mcs2:cs_ak"})
+            check(!state.canChangeZoom(gun), "Preserve native behavior for " + gun);
+        for (int number : new int[]{0, 2, 100}) {
+            check(!AimReturnState.advanceZoom(true, number, 2), "Open on the first level");
+            check(AimReturnState.advanceZoom(false, number, 2), "Second press changes zoom");
+            check(!AimReturnState.advanceZoom(false, number + 1, 2), "Third press closes");
+            check(AimReturnState.advanceZoom(true, number + 1, 2), "Reopening resets a previous second level");
+        }
+        check(!AimReturnState.advanceZoom(false, 0, 1) && !AimReturnState.advanceZoom(false, 0, 3), "Only two-level optics");
+        state.cycle("test", true, 0, 100);
+        check(!state.canChangeZoom("mcs2:cs_awp"), "Preserve automatic return");
+        state.reload("test");
+        check(!state.canChangeZoom("mcs2:cs_awp"), "Preserve reload latch");
+        state.bind(null);
+        System.out.println("PASS: two-stage zoom cycle, skin aliases, reset, reload, bolt and non-target guards");
         state.cycle("awp", true, 0, 100);
         check(Boolean.FALSE.equals(state.update("awp",false,false,50)),"Leave ADS during bolt duration even before native flag arrives");
         check(state.inputView(false),"Holding/toggle input observes saved aim intent during bolt");

@@ -3,7 +3,7 @@ package dev.minestrike.skins;
 import com.google.gson.*;
 import com.phasetranscrystal.blockoffensive.sound.MVPMusicManager;
 import com.phasetranscrystal.fpsmatch.core.FPSMCore;
-import dev.minestrike.skins.mixin.MvpMusicAccess;
+import dev.minestrike.skins.mixin.blockoffensive.music.MvpMusicAccess;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.fml.ModList;
 import java.io.*;

@@ -72,7 +72,7 @@ public final class RoundItems {
         for (var slot : menu.f_38839_) if (expired(slot.m_7993_())) { slot.m_5852_(ItemStack.f_41583_); changed = true; }
         if (changed) { player.f_36095_.m_38946_(); menu.m_38946_(); }
     }
-    private static ItemStack dropped(Entity entity) {
+    static ItemStack dropped(Entity entity) {
         if (entity instanceof ItemEntity item) return item.m_32055_();
         if (entity instanceof MatchDropEntity item) return item.getItem();
         return ItemStack.f_41583_;

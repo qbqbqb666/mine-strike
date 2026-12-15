@@ -14,7 +14,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.*;
 
 public final class MatchFeedback {
-    public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(MineStrikeSkins.ID,"match_feedback"),()->"1","1"::equals,"1"::equals);
+    public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(MineStrikeSkins.ID,"match_feedback"),()->"2","2"::equals,"2"::equals);
     public record Notice(UUID id,String map) {
         public static void encode(Notice v,FriendlyByteBuf b){b.m_130077_(v.id);b.m_130072_(v.map,512);}
         public static Notice decode(FriendlyByteBuf b){return new Notice(b.m_130259_(),b.m_130136_(512));}
@@ -35,6 +35,12 @@ public final class MatchFeedback {
         CHANNEL.registerMessage(1,Stats.class,Stats::encode,Stats::decode,(v,supplier)->{
             var context=supplier.get();context.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->Client.stats=v));context.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2,TeamEquipment.class,TeamEquipment::encode,TeamEquipment::decode,(v,supplier)->{
+            var context=supplier.get();context.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->Client.equipment=v));context.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3,RadarFrame.class,RadarFrame::encode,RadarFrame::decode,(v,supplier)->{
+            var context=supplier.get();context.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->RadarHud.accept(v)));context.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
     public static void send(ServerPlayer player,Stats stats){CHANNEL.send(PacketDistributor.PLAYER.with(()->player),stats);}
     public static void announce(BaseMap map) {
@@ -49,6 +55,8 @@ public final class MatchFeedback {
     public static final class Client {
         private static final LinkedHashSet<UUID> notices=new LinkedHashSet<>();
         private static volatile Stats stats=new Stats("",Map.of());
+        private static volatile TeamEquipment equipment=TeamEquipment.EMPTY;
+        public static TeamEquipment equipment(){return equipment;}
         public static float damage(UUID player){return stats.damage.getOrDefault(player,0.0).floatValue();}
         public static boolean first(UUID id) {
             if(!notices.add(id))return false;
@@ -57,7 +65,7 @@ public final class MatchFeedback {
         private static void notice(Notice notice) {
             if(first(notice.id))BombAudio.Client.announce(notice.id,notice.map);
         }
-        @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){notices.clear();stats=new Stats("",Map.of());}
+        @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){notices.clear();stats=new Stats("",Map.of());equipment=TeamEquipment.EMPTY;}
     }
     private MatchFeedback() {}
 }

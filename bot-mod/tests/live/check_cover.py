@@ -18,6 +18,8 @@ def ammo(s,slot='0'):
     return gun['ammo']+int(gun['barrel']),gun['reserve']
 
 def standoff():
+    start_tick=run('host 55 32 45')['roomTick']
+    wait_for('load both spawns',lambda s:s['roomTick']>=start_tick+40,6)
     run('demo easy')
     try:
         s=wait_for('ready',lambda st:len(st['actors'])==10 and min(b['age'] for b in st['actors'])>=18 and any(b['bombs'] for b in st['actors']),6)
@@ -43,7 +45,7 @@ def standoff():
                 depth[n]=max(depth[n],abs(bot['z']-positions[n][2]))
                 motion[n]=max(motion[n],math.dist(xyz(bot),positions[n]))
                 assert bot['fire']!='NO_AMMO',(i,bot['decision'],bot['fire'])
-                if bot['fire']=='IS_RELOADING' or 'on reload ' in bot['decision']:reloads.add(i)
+                if bot['reloading']:reloads.add(i)
                 if n==0 and bot['decision'].split()[1] in ('move','quiet','rush','plant') and motion[n]>2:resumed=True
             if s['roomTick']-initial['roomTick']>=240:break
         print('standoff depth',list(map(round,depth)),'motion',list(map(round,motion)),'carrier resumed',resumed,'reloads',reloads)
@@ -119,6 +121,25 @@ def wall():
     check('持续断视后绕开遮挡，重新目击后才恢复射击')
 
 def empty_primary():
+    new('ct')
+    run('wall on 104 67')
+    try:
+        run('position 105.5 18 66.5 90')
+        run('host 102.5 18 66.5')
+        run('face 90 0')
+        run('slot primary')
+        run('ammo 0 0 60')
+        initial=run('side t')
+        ai('on')
+        s=wait_for('cover when empty',lambda st:'reload-cover' in st['decision'],4)
+        assert s['held']==0 and ammo(s)[0]==0
+        s=wait_for('reload behind cover',lambda st:st['reloading'] and math.dist(xyz(initial),xyz(st))>.65,3)
+        s=wait_for('finish behind cover',lambda st:ammo(st)[0]>0 and ammo(st)[1]<60,6)
+        assert s['held']==0 and ammo(s,'1')==ammo(initial,'1')
+    finally:
+        run('wall off 104 67')
+        run('exit')
+    check('有可达遮挡时打空主槽，移动补弹且未消耗副槽')
     start('t')
     add('carrier',65.5,15,.5)
     run('host 63 15 .5')
@@ -190,10 +211,12 @@ def refill():
     ai('order 1 guard S')
     start=wait_for('active reload',lambda s:s['reloading'],4)
     run('side t')
-    s=wait_for('interrupt reload',lambda s:ammo(s,'1')[0]<ammo(start,'1')[0],2)
-    assert not s['reloading'] and ammo(s)==(3,60) and s['held']==1
+    def fired_primary(s):
+        assert s['held']==0 and ammo(s,'1')==ammo(start,'1')
+        return not s['reloading'] and sum(ammo(s))<sum(ammo(start))
+    wait_for('primary fire after contact',fired_primary,5)
     run('exit')
-    check('换弹期间遇敌，切到有余弹的副武器并实际射击')
+    check('换弹遇敌时主槽仍有余弹，保留主槽且副槽未消耗')
 
 def urgent():
     new('ct')
@@ -225,5 +248,33 @@ def ramp():
         run('exit')
     check('从日志三处受阻位置走到原 A 平台目标 D5581')
 
+def occluded():
+    from check_utility import release
+    for item,entity,index,x in [('smokegrenade','SmokeGrenadeEntity',1,95.5),('flashbang','FlashBangEntity',0,102.5)]:
+        target=109.5 if index else 104.5
+        dropped=release(index,item,entity,1)
+        assert run(f'ray {x} 19.62 66.5 {target} 19.62 66.5')['reachable']=='MISS'
+        while True:
+            s=run(f'position {x} 18 66.5 -90')
+            if index and run(f'test-smoke {target} 19.62 66.5')['reachable']=='SMOKE':break
+            if not index and s['actors'][0]['blinded']:break
+            assert s['roomTick']-dropped<140
+        run(f'host {target} 18 66.5')
+        start=run('side t')
+        while True:
+            s=run(f'position {x} 18 66.5 -90')
+            b=s['actors'][0]
+            if not index and not b['blinded']:break
+            assert b['contact']==-1 and not b['tracking'] and not b['shooting'] and b['shots']==start['actors'][0]['shots']
+            if s['roomTick']-start['roomTick']>=15:break
+        assert s['roomTick']-start['roomTick']>=5
+        if index:run('host 97.5 18 66.5')
+        for _ in range(160):
+            s=run(f'position {x} 18 66.5 -90')
+            if s['actors'][0]['contact']>=0:break
+        assert s['actors'][0]['contact']>=0,(item,b['blinded'],s['actors'][0]['decision'],s['actors'][0]['yaw'],s['hostY'])
+        run('exit')
+        check(item+' 生效期间正面敌人无法锁定或射击，恢复视野后重新识别')
+
 if __name__=='__main__':
-    for case in (empty_primary,standoff,crate,friend,wall,refill,urgent,ramp):case()
+    for case in (standoff,empty_primary,crate,friend,wall,refill,urgent,ramp,occluded):case()

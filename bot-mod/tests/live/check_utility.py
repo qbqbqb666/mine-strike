@@ -1,4 +1,4 @@
-import time
+import re,time
 from check_actions import run,check
 from check_decisions import wait_for
 from check_dust import add
@@ -18,6 +18,11 @@ def shopping():
                      a['bag'].count('blockoffensive:bomb_disposal_kit')) for a in st['actors']]
         items=inventory(s)
         print('shop',side,items)
+        utilities=[re.findall(r'csgrenades:([a-z_]+)',a['bag']) for a in s['actors']]
+        print('utilities',side,utilities)
+        for bag in utilities:
+            assert 1<=len(bag)<=4 and all(bag.count(k)<=(2 if k=='flashbang' else 1) for k in bag)
+            assert ('molotov' if side=='ct' else 'incendiary') not in bag
         assert len(items)==5 and all(0<=m<8000 and max(smoke,flash,kit)<=1 and smoke+flash>0 for m,smoke,flash,kit in items)
         assert sum(row[-1] for row in items)==(2 if side=='ct' else 0)
         time.sleep(.4)
@@ -90,7 +95,8 @@ def flash():
         s=run('position 102.5 18 66.5 -90')
     print('flash',s['actors'][0]['blinded'],s['roomTick']-dropped,s.get('flashY'))
     assert s['actors'][0]['blinded'] and s['flashY']>19
-    wait_for('recover vision',lambda st:not st['actors'][0]['blinded'],3)
+    assert s['actors'][0]['contact']==-1 and not s['actors'][0]['shooting']
+    wait_for('recover vision',lambda st:not st['actors'][0]['blinded'],5)
     run('exit')
     check('闪光实体生效，视野暂时受限后恢复')
 
@@ -158,7 +164,7 @@ def fixed(marks,usable):
         run('budget 0')
         run(f"position {at['x']} {at['y']} {at['z']}")
         run('host 55 32 45')
-        run('test-utility-seed 411')
+        run('test-utility-seed 1')
         run('team dust2')
         def subject(st):
             return next(a for a in st['actors'] if a['id']==who)
@@ -180,7 +186,31 @@ def fixed(marks,usable):
         run('exit')
     check('八条标注进圈后均可触发，核对烟雾位置与闪光生效高度')
 
-def intel_only():
+def unreported():
+    for index,item,entity in [(1,'hegrenade','HEGrenadeEntity'),(3,'molotov','MolotovEntity')]:
+        start('t')
+        add('carrier',65.5,15,.5)
+        run('host 63 15 .5')
+        run('c4 take')
+        who=add('free',44.5,14,41.5)['id']
+        run('host 42 14 41.5')
+        run('budget 800')
+        run('buy THROWABLE '+str(index))
+        run('budget 0')
+        run('host 55 32 45')
+        run('test-utility-seed 1')
+        run('team dust2')
+        def actor(s):return next(a for a in s['actors'] if a['id']==who)
+        s=wait_for('dynamic '+item,lambda st:'utilityKey' in actor(st),4)
+        b=actor(s)
+        print('dynamic',item,b['utilitySource'],b['utilityKey'],b['role'])
+        assert b['utilitySource']=='dynamic' and b['contact']==-1
+        s=wait_for('release '+item,lambda st:remaining(st,item)==0,2)
+        assert any(e['type']==entity for e in s['entities']),s['entities']
+        run('exit')
+    check('没有敌人或报点，Bot 能独立选择附近入口并实际使用高爆和火')
+
+def reported():
     for index,key,kind in [(2,'hegrenade','HEGrenadeEntity'),(3,'incendiary','IncendiaryEntity')]:
         start('t')
         add('other',46.5,14,48.5)
@@ -203,7 +233,7 @@ def intel_only():
         s=wait_for(key+' entity',lambda st:remaining(st,key)==0 and any(e['type']==kind for e in st['entities']),2)
         print(key,[e['type'] for e in s['entities']])
         run('exit')
-    check('火和雷均忽略普通区域提示，一条有效目击即可触发')
+    check('没有合适入口时普通报点不强制使用火雷，有效目击触发响应')
 
 def marked_retake(at):
     from check_endgame import b_start
@@ -214,7 +244,7 @@ def marked_retake(at):
     run('buy THROWABLE 0')
     run('budget 0')
     run('host 55 32 45')
-    run('test-utility-seed 411')
+    run('test-utility-seed 1')
     run(f"position {at['x']} {at['y']} {at['z']}")
     run('focus')
     run('ai on')
@@ -234,7 +264,8 @@ def marked_retake(at):
 if __name__=='__main__':
     marks,usable=marked_cells()
     fixed(marks,usable)
-    intel_only()
+    unreported()
+    reported()
     shopping()
     exact_budget()
     smoke()

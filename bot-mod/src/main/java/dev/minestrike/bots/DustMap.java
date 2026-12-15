@@ -160,7 +160,7 @@ final class DustMap {
         }
         return cells.get(first);
     }
-    private double[] lengths(int from){
+    double[] lengths(int from){
         return distances.computeIfAbsent(from,k->search(k,-1,null,Set.of(),p->0,1));
     }
     double distance(Vec3 from,Vec3 to){

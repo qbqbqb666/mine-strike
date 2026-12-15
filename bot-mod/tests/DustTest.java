@@ -419,18 +419,48 @@ public final class DustTest {
                 assert rule.matches(cell,true,true,"")==Set.of(1,5,6,7).contains(i);
             }
             var visit=new UtilityPlan(null);
-            Random roll=new Random(1);
-            assert !visit.draw(pick,roll);
-            assert new UtilityPlan(null).draw(pick,new Random(411));
-            for(int k=0;k<30;k++)assert !visit.draw(pick,roll);
+            for(int k=0;k<30;k++)assert visit.available(rule);
+            visit.released(pick,100);
+            assert !visit.available(rule);
+            assert !visit.ready(159)&&visit.ready(160);
+            visit.updateVisit("outside");
+            assert visit.available(rule);
         }
         assert marks.get(1).cells().stream().noneMatch(c->m.points.get(c).m_82557_(m.points.get(marks.get(1).target()))<=256);
+        for(boolean side:new boolean[]{true,false}){
+            Random draw=new Random(789);
+            int he=0,fire=0,combined=0;
+            for(int i=0;i<20000;i++){
+                var chosen=PersonalShop.extras(side,draw);
+                boolean h=chosen.contains("hegrenade"),f=chosen.contains(side?"incendiary":"molotov");
+                assert !chosen.contains(side?"molotov":"incendiary");
+                if(h)he++;
+                if(f)fire++;
+                if(h&&f)combined++;
+            }
+            assert Math.abs(he-12000)<300&&Math.abs(fire-9000)<300&&Math.abs(combined-5400)<300;
+            System.out.println("PASS: 20000 supply rolls, ct="+side+" HE="+he+" fire="+fire+" both="+combined);
+        }
         assert UtilityPlan.reaction(false,0,true,Set.of("molotov","hegrenade"))==null;
         assert UtilityPlan.reaction(true,0,true,Set.of("incendiary","hegrenade"))==null;
         assert "hegrenade".equals(UtilityPlan.reaction(true,1,false,Set.of("hegrenade")));
         assert "molotov".equals(UtilityPlan.reaction(false,1,false,Set.of("molotov")));
         assert "incendiary".equals(UtilityPlan.reaction(true,1,false,Set.of("incendiary")));
         assert !UtilityPlan.area(m,"N019").equals(UtilityPlan.area(m,"N105"));
+        assert !UtilityPlan.cooldown(m,"N019","flashbang").equals(UtilityPlan.cooldown(m,"N019","smokegrenade"));
+        assert !UtilityPlan.cooldown(m,"N019","flashbang").equals(UtilityPlan.cooldown(m,"N105","flashbang"));
+        var window=new UtilityPlan(null);
+        var fire=new UtilityPlan.Choice("N181","molotov",null,null);
+        var heChoice=new UtilityPlan.Choice("N038","hegrenade",null,null);
+        var first=Map.of("molotov",new UtilityPlan.Option(fire,6));
+        var changed=Map.of("hegrenade",new UtilityPlan.Option(heChoice,8));
+        assert window.choose(first,new Random(1))==fire;
+        for(int n=0;n<30;n++)assert window.choose(first,new Random(n))==null;
+        assert window.choose(changed,new Random(1))==heChoice;
+        var wait=new UtilityPlan(null);
+        assert wait.choose(first,new Random(4096))==null;
+        assert wait.choose(first,new Random(1))==null;
+        System.out.println("PASS: fixed marks independent, release-only consumption, single draw including wait, type-specific cooldown and 3s recovery");
         assert UtilityPlan.reaction(true,2,true,Set.of("hegrenade","incendiary")).equals("hegrenade");
         assert UtilityPlan.reaction(false,1,true,Set.of("molotov")).equals("molotov");
         assert UtilityPlan.reaction(true,1,true,Set.of("incendiary")).equals("incendiary");

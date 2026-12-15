@@ -105,6 +105,9 @@ public final class TeamDispatch {
         });
     }
     static void clear(){rooms.clear();}
+    static void effects(){
+        for(var room:rooms.values())if(room.dust!=null&&!room.finished)room.dust.effects();
+    }
     static void onReport(PersonalAI.ReportEvent event){
         var msg=event.report;Room r=rooms.get(msg.room());if(r==null)return;
         TestBot bot=r.seats.get(msg.sender());if(bot==null||!bot.team().equals(msg.side()))return;
@@ -120,7 +123,7 @@ public final class TeamDispatch {
             if(r.dust!=null){
                 String[] parts=msg.detail().split("@",2);
                 if(parts.length==2&&r.dust.map.zones.containsKey(parts[1])){
-                    String zone=UtilityPlan.area(r.dust.map,parts[1]);
+                    String zone=UtilityPlan.cooldown(r.dust.map,parts[1],parts[0]);
                     r.dust.squad(msg.side()).coveredUntil.merge(zone,msg.tick()+(parts[0].equals("smokegrenade")?180:80),Math::max);
                 }
             }

@@ -153,7 +153,7 @@ public class ActionRoomCheck {
             if(choice!=null){
                 data.addProperty("utilityKey",(String)field(choice,"key"));
                 data.addProperty("utilityY",((Vec3)field(brain,"pendingAim")).f_82480_);
-                data.addProperty("utilitySource",field(choice,"mark")!=null?"marked":field(choice,"report")!=null?"intel":"route");
+                data.addProperty("utilitySource",field(choice,"mark")!=null?"marked":field(choice,"report")!=null?"intel":"dynamic");
             }
             data.addProperty("blinded",now<(Long)field(field(brain,"vision"),"blindUntil"));
             data.addProperty("glance",now<(Long)field(brain,"glanceUntil")&&field(brain,"glanceTarget")!=null);
@@ -173,6 +173,7 @@ public class ActionRoomCheck {
             }
             data.addProperty("navigation",b.navigation);
             data.addProperty("hp",b.m_21223_());data.addProperty("fire",b.fire);
+            data.addProperty("reloading",com.tacz.guns.api.entity.IGunOperator.fromLivingEntity(b).getSynReloadState().getStateType().isReloading());
             data.addProperty("eye",b.m_146892_().f_82480_);data.addProperty("pitch",b.m_146909_());
             data.addProperty("name",b.m_7755_().getString());data.addProperty("role",TeamDispatch.role(b));
             data.addProperty("yaw",b.m_146908_());data.addProperty("y",b.m_20186_());

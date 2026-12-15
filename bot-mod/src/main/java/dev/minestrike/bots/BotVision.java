@@ -1,5 +1,6 @@
 package dev.minestrike.bots;
 
+import club.pisquad.minecraft.csgrenades.network.message.FlashbangEffectData;
 import java.util.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -8,30 +9,39 @@ final class BotVision {
     private record Notice(long ready,long last,boolean urgent){}
     final Map<Integer,Notice> noticed=new HashMap<>();
     long blindUntil;
+    private long clearAt;
     private long nextGroupScan;
     Vec3 pendingLook;
     private final TestBot bot;
     private final PersonalAI ai;
 
     BotVision(TestBot bot,PersonalAI ai){this.bot=bot;this.ai=ai;}
-    void clear(){noticed.clear();blindUntil=nextGroupScan=0;pendingLook=null;}
+    void clear(){noticed.clear();blindUntil=clearAt=nextGroupScan=0;pendingLook=null;}
     void flash(Vec3 center,long now){
-        Vec3 eye=bot.m_146892_(),delta=center.m_82546_(eye);
-        if(eye.m_82557_(center)>=256||!DustWatch.clear(bot,eye,center)||ai.personal==null
-            ||ai.personal.room.dust==null||ai.personal.room.dust.obscured(eye,center))return;
-        double facing=bot.m_20252_(1).m_82526_(delta.m_82541_());
-        if(facing<=0)return;
-        int ticks=(int)Math.ceil(32*facing*(1-delta.m_82553_()/16));
+        bot.player.syncPose();
+        var effect=FlashbangEffectData.Companion.create(bot.m_9236_(),center,bot.player);
+        if(effect.getEffectSustain()<=0)return;
+        int ticks=(effect.getEffectAttack()+effect.getEffectSustain()+49)/50;
         blindUntil=Math.max(blindUntil,now+ticks);
-        noticed.clear();ai.dirty=true;
+        clearAt=Math.max(clearAt,now+ticks+(effect.getEffectDecay()+49)/50);
+        noticed.clear();pendingLook=null;ai.dirty=true;
+        ai.focusUntil=0;bot.shooting=false;bot.actions.tracked=null;
         ai.report("flashed",Integer.toString(ticks));
     }
+    boolean blocked(LivingEntity e){
+        long now=ai.now();
+        if(now<blindUntil)return true;
+        if(now<clearAt){
+            double range=40.0*(now-blindUntil+1)/(clearAt-blindUntil);
+            if(bot.m_20280_(e)>range*range)return true;
+        }
+        return ai.personal!=null&&ai.personal.room.dust!=null
+            &&ai.personal.room.dust.obscured(bot.m_146892_(),e.m_146892_());
+    }
     private boolean visible(LivingEntity e){
-        if(ai.now()<blindUntil)return false;
         if(!ai.participant(e)||bot.m_20280_(e)>1600||!bot.m_142582_(e))return false;
         var delta=e.m_146892_().m_82546_(bot.m_146892_()).m_82541_();
-        return bot.m_20252_(1).m_82526_(delta)>=0.25
-            &&(ai.personal==null||ai.personal.room.dust==null||!ai.personal.room.dust.obscured(bot.m_146892_(),e.m_146892_()));
+        return bot.m_20252_(1).m_82526_(delta)>=0.25&&!blocked(e);
     }
     private boolean opponent(LivingEntity e){
         if(bot.team().equals(TestSessions.team(e))||!visible(e))return false;
