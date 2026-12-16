@@ -41,14 +41,17 @@ public class MusicBoxesTest {
         var mod=new ModFile(SecureJar.from(Path.of(args[1])),null,ModFileParser::modsTomlParser);
         ModList.of(List.of(mod),mod.getModInfos().stream().map(info->(ModInfo)info).toList());
         var loaded=(List<?>)isolatedMusic.getMethod("tracks").invoke(null);
-        check(loaded.size()==7,"Read seven music boxes through real Forge ModFile despite hidden class resource");
+        check(loaded.size()==18,"Read 18 music boxes through real Forge ModFile despite hidden class resource");
         var node=new ClassNode();
         try(var in=MusicBoxesTest.class.getResourceAsStream("/dev/minestrike/skins/MusicBoxes.class")){new ClassReader(in).accept(node,0);}
         var entry=node.methods.stream().filter(m->m.name.equals("tracks")).findFirst().orElseThrow();
         check(calls(entry,false).stream().anyMatch(c->c.startsWith("net/minecraftforge/fml/ModListgetModFileById")),"Runtime catalog resolves the owning mod through Forge");
         System.out.println("PASS: Forge-isolated class resource fails as reported; real Forge ModFile resource loading succeeds");
         var tracks=MusicBoxes.tracks();
-        check(tracks.stream().map(MusicBoxes.Track::name).toList().containsAll(List.of("organism","withu","jimi","sail","drum","otto","sorrow")),"Selected seven JSON music names are available");
+        check(tracks.size()==18 && tracks.stream().map(MusicBoxes.Track::id).distinct().count()==18,"18 unique music IDs");
+        check("midnightcity".equals(MusicBoxes.name("blockoffensive:jimi")),"Preserve the display name distinct from the event key");
+        check("云原神".equals(MusicBoxes.name("blockoffensive:yunyuanshen")),"Preserve Chinese titles");
+        check(MusicNames.displayName(JsonParser.parseString("{\"music_name\":\"\"}").getAsJsonObject(),"fallback").equals("fallback"),"Blank title fallback");
         var added=MusicBoxes.parse(JsonParser.parseString("{\"new_kit\":{\"subtitle\":\"music.for.mvp\",\"sounds\":[\"blockoffensive:new_audio\"]},\"ordinary_sound\":{\"sounds\":[\"blockoffensive:noise\"]}}").getAsJsonObject());
         check(added.equals(List.of(new MusicBoxes.Track("blockoffensive:new_kit","new_kit"))),"Future JSON music names need no hardcoded code list");
         var catalog=SkinCatalog.JSON.fromJson(Files.readString(Path.of(args[0])),SkinCatalog.class);
@@ -68,14 +71,16 @@ public class MusicBoxesTest {
         var encoded=MVPMusicManager.CODEC.encodeStart(JsonOps.INSTANCE,nativeData).result().orElseThrow();
         var restored=MVPMusicManager.CODEC.parse(JsonOps.INSTANCE,encoded).result().orElseThrow();
         check(!restored.playerHasMvpMusic(a.toString())&&restored.getMvpMusic(b.toString()).toString().equals("custom:old_music"),"Native JSON codec retains unrelated player and explicit reset");
-        check(MvpMusicHud.caption("blockoffensive:sail",true).equals("正在播放：sail"),"Exact playing label");
+        check(MvpMusicHud.caption("blockoffensive:sail",true).equals("正在向所有玩家奏响您的mvp凯歌：sail"),"Exact playing label");
+        for (var track : tracks)
+            check(MvpMusicHud.caption(track.id(),true).equals("正在向所有玩家奏响您的mvp凯歌："+track.name()),"HUD title: "+track.id());
         check(MvpMusicHud.caption("blockoffensive:sail",false)==null&&MvpMusicHud.caption("blockoffensive:voice_ct_win",true)==null,"Stopped/non-music sound has no playing label");
         for(int w:new int[]{320,640,1280,1920,3840}) {
             int h=w*9/16;float scale=Math.max(.5f,w/1920f);var row=MvpMusicHud.layout(w,h,scale);
             check(row.x()>=0&&row.x()+row.width()<=w&&row.y()>=0&&row.y()+row.height()<=h,"Music row within screen");
             check(row.height()>=row.icon(),"Icon fits music row");
         }
-        System.out.println("PASS: seven JSON music names, catalog selection, UUID isolation, preserve/reset, actual-playing labels and HUD bounds");
+        System.out.println("PASS: 18 music titles, catalog selection, UUID isolation, preserve/reset, actual-playing labels and HUD bounds");
     }
     private static List<String> calls(MethodNode method,boolean skipSoundPlay) {
         List<String> result=new ArrayList<>();

@@ -2,6 +2,7 @@ package dev.minestrike.bots;
 
 import dev.minestrike.skins.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.ParticleTypes;
 import com.phasetranscrystal.fpsmatch.common.client.FPSMClient;
 import com.phasetranscrystal.fpsmatch.core.data.PlayerData;
 import net.minecraft.network.chat.Component;
@@ -27,6 +28,16 @@ public final class BotClient {
     public static FPSMClientGlobalData game, lobbyGame;
     public static volatile boolean openTeams;
     private static int previousSlot, currentSlot;
+
+    static void flashParticle(TestBot bot) {
+        var pos=bot.m_146892_().m_82549_(bot.m_20154_().m_82490_(.6));
+        var velocity=bot.m_20184_();
+        var particle=Minecraft.m_91087_().f_91061_.m_107370_(ParticleTypes.f_123810_,
+            pos.f_82479_,pos.f_82480_,pos.f_82481_,velocity.f_82479_,velocity.f_82480_,velocity.f_82481_);
+        if(particle==null)return;
+        particle.m_107257_(1);
+        particle.m_6569_(3f);
+    }
 
     public static void state(BotNetwork.State state) {
         var mc = Minecraft.m_91087_();

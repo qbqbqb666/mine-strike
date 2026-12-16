@@ -96,9 +96,14 @@ def flash():
     print('flash',s['actors'][0]['blinded'],s['roomTick']-dropped,s.get('flashY'))
     assert s['actors'][0]['blinded'] and s['flashY']>19
     assert s['actors'][0]['contact']==-1 and not s['actors'][0]['shooting']
-    wait_for('recover vision',lambda st:not st['actors'][0]['blinded'],5)
+    end=s['actors'][0]['clearAt']
+    assert end>s['roomTick']
+    wait_for('flash synced',lambda st:st['actors'][0]['clientFlash']==end,2)
+    s=wait_for('recover vision',lambda st:not st['actors'][0]['blinded'],5)
+    assert s['roomTick']<end and s['actors'][0]['clientFlash']==end
+    wait_for('flash ended',lambda st:st['roomTick']>=end and st['actors'][0]['clientFlash']==0,6)
     run('exit')
-    check('闪光实体生效，视野暂时受限后恢复')
+    check('闪光限制视野，客户端白光贯穿恢复阶段并在视野恢复时结束')
 
 def interrupt():
     setup(0)

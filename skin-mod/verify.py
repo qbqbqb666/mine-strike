@@ -11,6 +11,13 @@ parser.add_argument("--libraries", type=Path, required=True)
 args = parser.parse_args()
 root = Path(__file__).resolve().parent
 pack = root.parent
+for folder, name in [("dust2 (redetailed)", "dust2"), ("mirage", "mirage"), ("nuke", "nuke")]:
+    path = pack / "fpsmatch" / folder / "CSGameMaps" / (name + ".json")
+    raw = path.read_bytes()
+    assert raw.isascii(), f"{path} must use ASCII Unicode escapes for cross-platform sync"
+    assert json.loads(raw)["shops"], f"Missing shop data in {path}"
+print("PASS: all three FPSMatch map JSON files are portable ASCII")
+
 subprocess.run(["python3", str(root / "build.py"), "--libraries", str(args.libraries)], check=True)
 patched = args.libraries / "net/minecraftforge/forge/1.20.1-47.4.0/forge-1.20.1-47.4.0-client.jar"
 jars = [patched] + sorted(args.libraries.rglob("*.jar")) + sorted((pack / "mods").glob("*.jar"))
@@ -28,7 +35,7 @@ subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), "Matc
 subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), "WeaponDamageTest",
                 str(weapon_inputs) if weapon_inputs.exists() else "--no-workbook",
                 str(next((pack / "mods").glob("mcs2_gunpack-*.jar")))], cwd=runtime, check=True)
-for name, extra in [("CombatSettingsTest", []), ("CombatEditorLayoutTest", [str(root / "build/combat-editor-preview.png")]), ("SkinDataTest", [str(root / "src/main/resources/default-skins.json")]), ("SkinNetworkTest", []), ("ShopAmmoTest", []), ("ReloadViewTest", []), ("AimReturnStateTest", []), ("MatchMovementTest", []), ("PreviewGeometryTest", []), ("MatchVotesTest", []), ("PageVisibilityTest", []), ("BaselineDataTest", []), ("ShopRowsTest", []), ("ShopLifecycleTest", []), ("InventoryPlanTest", []), ("RoundItemsTest", []), ("ShopDeploymentsTest", []), ("RadarPolicyTest", []), ("AudioPolicyTest", []), ("TrailGeometryTest", [])]:
+for name, extra in [("CombatSettingsTest", []), ("CombatEditorLayoutTest", [str(root / "build/combat-editor-preview.png")]), ("SkinDataTest", [str(root / "src/main/resources/default-skins.json")]), ("SkinNetworkTest", []), ("ShopAmmoTest", []), ("ReloadViewTest", []), ("AimReturnStateTest", []), ("MatchMovementTest", []), ("PreviewGeometryTest", []), ("dev.minestrike.skins.MusicControlsTest", []), ("MatchVotesTest", []), ("PageVisibilityTest", []), ("BaselineDataTest", []), ("ShopRowsTest", []), ("ShopLifecycleTest", []), ("InventoryPlanTest", []), ("RoundItemsTest", []), ("ShopDeploymentsTest", []), ("RadarPolicyTest", []), ("AudioPolicyTest", []), ("TrailGeometryTest", [])]:
     subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), name, *extra], cwd=runtime, check=True)
 
 subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), "AimTimingTest",
@@ -66,6 +73,20 @@ with zipfile.ZipFile(root / "build/libs/mine-strike-skins-0.1.0.jar") as jar:
     assert "minecraft.player.AgentSkinMixin" in json.loads(jar.read("minestrike-skins.mixins.json"))["client"]
     logo = jar.read("assets/minestrike_skins/textures/gui/mvp-music-box.png")
     assert logo.startswith(b"\x89PNG\r\n\x1a\n") and logo[25] == 6, "MVP logo must have RGBA transparency"
+    with zipfile.ZipFile(next((pack / "mods").glob("blockoffensive-*.jar"))) as bo:
+        sounds = json.loads(bo.read("assets/blockoffensive/sounds.json"))
+        tracks = {k: v for k, v in sounds.items() if v.get("subtitle") == "music.for.mvp"}
+        assert len(tracks) == 18
+        for key, track in tracks.items():
+            assert re.fullmatch(r"[a-z0-9_./-]+", key), key
+            assert track["music_name"].strip(), key
+            sound, = track["sounds"]
+            assert re.fullmatch(r"blockoffensive:[a-z0-9_./-]+", sound), sound
+            audio = bo.read("assets/blockoffensive/sounds/" + sound.split(":")[1] + ".ogg")
+            assert audio.startswith(b"OggS") and b"vorbis" in audio[:128], key
+            cover = jar.read("assets/minestrike_skins/textures/gui/mvp_music/" + key + ".png")
+            assert cover.startswith(b"\x89PNG\r\n\x1a\n") and cover[16:24] == (256).to_bytes(4, "big") * 2, key
+    print("PASS: 18 registered MVP events, valid sound paths, Vorbis audio and 256x256 covers")
     for hook in ["fpsmatch.music.MvpMusicPlayerMixin", "blockoffensive.music.MvpMusicPanelMixin"]:
         assert hook in json.loads(jar.read("minestrike-skins.mixins.json"))["client"]
     assert json.loads(jar.read("pack.mcmeta"))["pack"]["pack_format"] == 15
@@ -170,6 +191,7 @@ mixin_classpath = os.pathsep.join([str(tests), str(root / "src/main/resources"),
 subprocess.run(["java", "-ea", "-cp", mixin_classpath, "ShopMixinTest"], cwd=runtime, check=True)
 with zipfile.ZipFile(next((pack / "mods").glob("tacz-tweaks-*.jar"))) as embedded:
     extras = root / "build/tools/reload-compat-mixinextras.jar"
+    extras.parent.mkdir(parents=True, exist_ok=True)
     extras.write_bytes(embedded.read(next(n for n in embedded.namelist() if "mixinextras" in n and n.endswith(".jar"))))
 with zipfile.ZipFile(extras) as nested:
     extras_common = root / "build/tools/reload-compat-mixinextras-common.jar"

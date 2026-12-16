@@ -148,15 +148,19 @@ verify.py 覆盖拉栓退镜与单次恢复、腰射、主动取消、换弹覆�
 
 比赛内六部位旋转受击箱使用相同躯干宽度、深度、四肢长度及肩部位置。移动 AABB 宽度继续为原版 75%；站立／蹲伏高度随当前总模型高度乘 91.25%（普通站立约 0.45×1.6425 格），游泳／趴伏厚度不变，继续使用原姿态高度。比赛外仍保留原移动／受击判定；相机高度、生命值、C4、护甲和伤害倍率不改。基础姿态代理与复杂 IK／动画之间的限制仍然存在，游戏中需检查转头、持枪、换弹、蹲伏与趴伏。
 
-F6 原看板新增“MVP 音乐”类别，与武器／探员一同保存。列表在服务端从 BlockOffensive 的 `assets/blockoffensive/sounds.json` 读取所有 `subtitle: music.for.mvp` 项，按 JSON 键原样命名：organism、withu、jimi、sail、drum、otto、sorrow。显示事件名称而非 audio1～audio6 文件名；新增 JSON 项后重启可加载。通过原选择状态包传给客户端，没有新增网络消息；版本仍 0.1.0、协议 8。
+### MVP 音乐资源（2026-12-16）
+
+F6 音乐页和 MVP 播放提示共用同一套曲名和封面。服务端读取 BlockOffensive 的 `assets/blockoffensive/sounds.json`，列出 `subtitle` 为 `music.for.mvp` 的 18 个事件。音乐选择按事件 ID 保存。保留原有 ID 可让已保存的选择继续生效。
+
+- `MusicNames` 优先显示 `music_name`，未填写时回退到事件键。例如 `blockoffensive:yunyuanshen` 显示为“云原神”。
+- `MusicCovers` 按事件键读取 `skin-mod/src/main/resources/assets/minestrike_skins/textures/gui/mvp_music/<事件键>.png`。封面尺寸为 256 × 256，缺图或未选曲时使用 `textures/gui/mvp-music-box.png`。
+- 音频位于 BlockOffensive 的 `assets/blockoffensive/sounds/`。文件名和 `sounds` 数组中的路径使用小写 ASCII，允许数字和下划线。中文曲名保留在 `music_name` 字段，音频路径和显示名称分开维护。
 
 “沿用原设置”不改原模组音乐记录，已有已识别音乐会在看板中回显；“不播放”仅清除本人记录。选择具体曲目后通过原 `MVPMusicManager` 更新该玩家 UUID，并调用原 `FPSMDataManager` 保存 `fpsmatch/global/MvpMusicData/data.json`，保留其他 UUID、未知／在线音乐记录及现有音量设置。自制玩家外观数据同时保存音乐选择，登录时恢复已保存选择；开赛后看板沿用原锁定规则，原比赛根据当轮 MVP 的 UUID 播放音乐，无额外重播。
 
-MVP 面板下增加同宽音乐信息条：像素音乐盒 logo 后显示“正在播放：<JSON 名称>”。通过原 `FPSClientMusicManager` 实际交给 SoundManager 的 SoundInstance 记录曲目，只在音频仍活跃且 MVP 面板内容已展开时显示；停止、新曲、声音自然结束或退出连接后隐藏／替换。不根据观看者自己的选择推测曲名，不改音量、声音构造、播放类别和原停止流程。无音乐或未知曲目不显示该行。
+MVP 面板跟随 `FPSClientMusicManager` 交给 SoundManager 的实际播放实例显示封面与曲名。音频停止、自然结束或退出连接后隐藏。原有播放类别、音量和停止流程保持不变。
 
-logo 使用内置 imagegen 制作，资源为 `assets/minestrike_skins/textures/gui/mvp-music-box.png`，原提示词与来源见 `art/mvp-music/icon-generation.json`。MusicBoxes 负责 JSON 列表及原玩家音乐记录；MvpMusicHud、MvpMusicPlayerMixin、MvpMusicPanelMixin 负责实际播放状态和 MVP 面板附加行，MvpMusicAccess 提供原音乐表访问。只在自制扩展新增代码和资源，不改原模组 JAR。
-
-完整 verify.py 验证旧功能、音乐列表／名字／UUID 隔离／默认保留与不播放、播放标签状态、常见分辨率布局，以及真实 Mixin 对原音乐表、播放／停止、MVP 面板的接入和原调用保留；自动检查不等于画面及听感验收。完成后备份并同步仓库和 PCL 的自制 JAR，不覆盖各自个人音乐记录，不保存地图基准，不提交或推送。
+运行 `verify.py` 可检查 18 个事件、音频路径、Vorbis 文件头、封面尺寸、玩家记录和播放提示。新增或删除曲目时需更新曲目数量测试，并在独立存档中验证选曲和播放。
 
 ## 历史：探员选择、恢复人物总高度与比赛内命中区域（比例已由上节替代）
 

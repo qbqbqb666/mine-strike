@@ -95,7 +95,7 @@
                   "Ammo": 1
                 },
                 "display": {
-                  "Name": "{\"text\":\"[电击枪]\"}"
+                  "Name": "{\"text\":\"[\u7535\u51fb\u67aa]\"}"
                 },
                 "Attachments": {}
               }
@@ -353,7 +353,7 @@
                 "HasBulletInBarrel": 1,
                 "GunId": "suffuse:python",
                 "display": {
-                  "Name": "{\"text\":\"[R8左轮手枪]\"}"
+                  "Name": "{\"text\":\"[R8\u5de6\u8f6e\u624b\u67aa]\"}"
                 },
                 "MaxDummyAmmo": 18,
                 "GunFireMode": "SEMI",
@@ -410,7 +410,7 @@
                   "id": "superbwarfare:container"
                 },
                 "display": {
-                  "Name": "{\"text\":\"[LAV-AD 防空车]\"}"
+                  "Name": "{\"text\":\"[LAV-AD \u9632\u7a7a\u8f66]\"}"
                 },
                 "MineStrikeRoundOnly": 1
               }
@@ -703,7 +703,7 @@
                   "Ammo": 1
                 },
                 "display": {
-                  "Name": "{\"text\":\"电击枪\"}"
+                  "Name": "{\"text\":\"\u7535\u51fb\u67aa\"}"
                 },
                 "Attachments": {}
               }
@@ -881,7 +881,7 @@
                 "HeatAmount": 0,
                 "GunId": "tacz:minigun",
                 "display": {
-                  "Name": "{\"text\":\"[加特林]\"}"
+                  "Name": "{\"text\":\"[\u52a0\u7279\u6797]\"}"
                 },
                 "MaxDummyAmmo": 270,
                 "GunFireMode": "AUTO",
@@ -980,7 +980,7 @@
                 "HasBulletInBarrel": 1,
                 "GunId": "suffuse:python",
                 "display": {
-                  "Name": "{\"text\":\"[R8 左轮手枪]\"}"
+                  "Name": "{\"text\":\"[R8 \u5de6\u8f6e\u624b\u67aa]\"}"
                 },
                 "MaxDummyAmmo": 18,
                 "GunFireMode": "SEMI",
@@ -1037,7 +1037,7 @@
                   "id": "superbwarfare:container"
                 },
                 "display": {
-                  "Name": "{\"text\":\"[LAV-AD 防空车]\"}"
+                  "Name": "{\"text\":\"[LAV-AD \u9632\u7a7a\u8f66]\"}"
                 },
                 "MineStrikeRoundOnly": 1
               }

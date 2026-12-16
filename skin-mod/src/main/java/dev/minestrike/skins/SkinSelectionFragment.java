@@ -87,6 +87,9 @@ public final class SkinSelectionFragment extends Fragment {
         LinearLayout left = column(context);
         preview = tile(context, "", null, false, null);
         preview.framed = true;
+        preview.music = new MusicControls();
+        preview.setOnTouchListener(preview.music);
+        preview.setOnHoverListener(preview.music::hover);
         left.addView(preview, new LinearLayout.LayoutParams(-1, left.dp(150)));
         cardsViewport = new ScrollView(context);
         cards = column(context);
@@ -206,8 +209,21 @@ public final class SkinSelectionFragment extends Fragment {
                 (height - drawable.getIntrinsicHeight() * scale) / 2);
         background.setImageMatrix(matrix);
     }
+    @Override public void onPause() {
+        preview.music.select(null);
+        super.onPause();
+    }
+    @Override public void onResume() {
+        super.onResume();
+        updateMusic();
+    }
+    private void updateMusic() {
+        String id = !matchPage && isResumed() && MusicBoxes.group(current) ? selected.get(current.key) : null;
+        preview.music.select(id == null || MusicBoxes.NONE.equals(id) ? null : id);
+    }
     private void showPage(boolean match) {
         matchPage = match;
+        updateMusic();
         skinPane.setVisibility(match ? View.GONE : View.VISIBLE);
         matchViewport.setVisibility(match ? View.VISIBLE : View.GONE);
         skinTab.chosen = !match; matchTab.chosen = match;
@@ -317,6 +333,7 @@ public final class SkinSelectionFragment extends Fragment {
         preview.label = selectionName(current);
         preview.item = item(current, selected.get(current.key));
         preview.agentPortrait = portrait(current, selected.get(current.key));
+        updateMusic();
         cards.removeAllViews();
         List<String> ids = new ArrayList<>();
         ids.add(null);
@@ -370,7 +387,7 @@ public final class SkinSelectionFragment extends Fragment {
         return MineStrikeSkins.available(group, id) ? MineStrikeSkins.preview(group, id) : ItemStack.f_41583_;
     }
     private static ResourceLocation portrait(SkinCatalog.Group group, String selectedId) {
-        if (MusicBoxes.group(group)) return new ResourceLocation(MineStrikeSkins.ID, "textures/gui/mvp-music-box.png");
+        if (MusicBoxes.group(group)) return MusicCovers.cover(selectedId);
         return AgentSkins.group(group) ? AgentSkins.portrait(selectedId == null ? group.baseIds.get(0) : selectedId) : null;
     }
     private static LinearLayout column(Context context) {
@@ -396,6 +413,7 @@ public final class SkinSelectionFragment extends Fragment {
         private volatile boolean chosen;
         private boolean largeText;
         private boolean framed, close;
+        private MusicControls music;
         private int seat, crest, number;
         private final boolean button;
         private final ScrollView clip;
@@ -439,6 +457,7 @@ public final class SkinSelectionFragment extends Fragment {
                 boolean pressed = button && isPressed() && isEnabled();
                 int edge = Math.max(1, Math.round(dp(2) / (float) guiScale));
                 if (button || framed) drawBlock(graphics, Math.round(w), Math.round(h), edge, pressed);
+                if (music != null) w = music.draw(graphics, w, h, edge);
                 if (pressed) pose.m_252880_(0, edge, 0);
                 if (seat != 0 || crest != 0 || close) {
                     drawSeat(graphics, Math.round(w), Math.round(h), edge);
@@ -448,7 +467,7 @@ public final class SkinSelectionFragment extends Fragment {
                 ResourceLocation portrait = agentPortrait;
                 if (portrait != null) {
                     int imageH = Math.max(1, Math.round(h - dp(26) / (float)guiScale - edge * 4));
-                    boolean music = portrait.m_135815_().endsWith("mvp-music-box.png");
+                    boolean music = MusicCovers.isMusicCover(portrait);
                     if (music) imageH = Math.min(imageH, Math.max(1,Math.round(w - edge * 6)));
                     int imageW = Math.max(1, Math.round(Math.min(w - edge * 6, imageH * (music ? 1 : 260f / 540))));
                     graphics.m_280163_(portrait, Math.round((w - imageW) / 2), edge * 2, 0, 0, imageW, imageH, imageW, imageH);

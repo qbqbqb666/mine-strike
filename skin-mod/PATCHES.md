@@ -2,7 +2,7 @@
 
 按目标模组和功能查找源码。每个文件对应一个 Mixin 类，加载顺序以[注册表](src/main/resources/minestrike-skins.mixins.json)为准。通用项放在 `mixins`，客户端专用项放在 `client`。
 
-当前注册 83 项，其中通用 39 项，客户端专用 44 项。
+当前注册 84 项，其中通用 40 项，客户端专用 44 项。
 
 ## 右键切镜
 
@@ -22,6 +22,7 @@
 
 | 功能 | 源码 | 范围 | 作用 |
 | --- | --- | --- | --- |
+| JSON 编码 | [`SavePortMixin`](src/main/java/dev/minestrike/skins/mixin/fpsmatch/data/SavePortMixin.java) | 通用 | FPSMatch 的 ISavePort 固定用 UTF-8 读写，新建和保存 JSON 时将非 ASCII 字符转成 Unicode 转义，防止跨平台同步后地图无法加载 |
 | 回合物品与拾取 | [`MatchDropMixin`](src/main/java/dev/minestrike/skins/mixin/fpsmatch/items/MatchDropMixin.java) | 通用 | 在接触和右键拾取比赛掉落物时检查携带限制 |
 | 大厅 | [`BaseTeamMixin`](src/main/java/dev/minestrike/skins/mixin/fpsmatch/lobby/BaseTeamMixin.java) | 通用 | 大厅当前队伍按 5 人计算容量，在允许共享且出生点不足时复用出生点 |
 | 比赛流程 | [`BaseMapMixin`](src/main/java/dev/minestrike/skins/mixin/fpsmatch/match/BaseMapMixin.java) | 通用 | 地图保存或恢复期间暂停该地图的比赛更新 |

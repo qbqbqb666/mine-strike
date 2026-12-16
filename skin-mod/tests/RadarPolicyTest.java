@@ -1,4 +1,5 @@
 import dev.minestrike.skins.RadarPolicy;
+import dev.minestrike.skins.RadarFrame.Player;
 import java.util.*;
 
 public class RadarPolicyTest {
@@ -35,20 +36,39 @@ public class RadarPolicyTest {
         team.add(self);
         check(first.equals(colors.team(team)), "Reconnect and halftime retain the same UUID colors");
         System.out.println("PASS: five Dust2 colors, reordered seats, two teams, reconnect and halftime");
-        for (int y : new int[]{108, 416}) {
-            var icons = new ArrayList<RadarPolicy.Point>();
-            icons.add(new RadarPolicy.Point(197,y,17));
-            for (int i=0; i<4; i++) {
-                var p = new RadarPolicy.Point(197,y,13).separate(icons);
-                for (var icon : icons)
-                    check(Math.hypot(p.x()-icon.x(),p.y()-icon.y()) >= p.radius()+icon.radius(), "Overlapping spawn icons");
-                check(p.y()<=419, "Shifted marker stays on map");
-                icons.add(p);
-            }
-            var free = new RadarPolicy.Point(50,180,13);
-            check(free.separate(icons).equals(free), "Isolated markers stay on their exact coordinates");
+        var motion = new RadarPolicy.Motion();
+        var same = new Player(7, 18, 44, 179);
+        var stack = new HashMap<UUID,Player>();
+        for (UUID id : team) stack.put(id, same);
+        motion.accept(Map.copyOf(stack), 0);
+        for (UUID id : team) check(motion.at(id, 0).equals(same), "No offset for coincident teammates");
+        var order = RadarPolicy.drawOrder(team, self, teammate);
+        check(order.size() == 5 && order.get(4).equals(self) && order.get(3).equals(teammate), "Focus and carrier above teammates");
+        Collections.reverse(team);
+        check(order.equals(RadarPolicy.drawOrder(team, self, teammate)), "Stable layers across roster changes");
+        check(RadarPolicy.drawOrder(team, self, self).get(4).equals(self), "Focus carrying");
+        System.out.println("PASS: exact five-player overlap, stable focus and carrier layers");
+
+        stack.put(self, new Player(7, 18, 45, -179));
+        motion.accept(Map.copyOf(stack), 100_000_000L);
+        var halfway = motion.at(self, 150_000_000L);
+        check(halfway.z() == 44.5f && halfway.yaw() == 180, "Shortest yaw arc and continuous position");
+        stack.put(self, new Player(7, 18, 46, -176));
+        motion.accept(Map.copyOf(stack), 150_000_000L);
+        check(motion.at(self, 150_000_000L).equals(halfway), "New packet cannot skip unfinished movement");
+        for (long now = 150_000_000L; now <= 250_000_000L; now += 1_000_000L) {
+            check(motion.at(teammate, now).equals(same), "A neighbor cannot move a stationary player");
+            float z = motion.at(self, now).z();
+            check(Math.abs(z - (44.5f + (now-150_000_000L)*1.5f/100_000_000L)) < .00001f, "Continuous movement");
         }
-        System.out.println("PASS: five overlapping radar markers at both spawns and isolated coordinates");
+        var far = new Player(104, 17, 10, 90);
+        motion.accept(Map.of(self, far), 260_000_000L);
+        check(motion.at(self, 260_000_000L).equals(far) && motion.at(teammate, 260_000_000L) == null, "Teleport and removal");
+        motion.accept(Map.of(), 270_000_000L);
+        check(motion.at(self, 270_000_000L) == null, "Empty round clears motion");
+        motion.accept(Map.of(self, same), 280_000_000L);
+        check(motion.at(self, 280_000_000L).equals(same), "Fresh spawn has no old path");
+        System.out.println("PASS: stationary neighbors, early packet continuity, yaw wrap, teleport and round reset");
         check(!reconnect.visible(self, teammate), "Reconnect hides other players until fresh server state arrives");
         System.out.println("PASS: teammate-only UUID policy, enemy/unknown tracking, spectator ownership, switching, unselected, outside-match and reconnect defaults");
     }

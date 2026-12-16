@@ -16,7 +16,10 @@ final class BotVision {
     private final PersonalAI ai;
 
     BotVision(TestBot bot,PersonalAI ai){this.bot=bot;this.ai=ai;}
-    void clear(){noticed.clear();blindUntil=clearAt=nextGroupScan=0;pendingLook=null;}
+    void clear(){
+        noticed.clear();blindUntil=clearAt=nextGroupScan=0;pendingLook=null;
+        bot.flashUntil(0);
+    }
     void flash(Vec3 center,long now){
         bot.player.syncPose();
         var effect=FlashbangEffectData.Companion.create(bot.m_9236_(),center,bot.player);
@@ -24,6 +27,7 @@ final class BotVision {
         int ticks=(effect.getEffectAttack()+effect.getEffectSustain()+49)/50;
         blindUntil=Math.max(blindUntil,now+ticks);
         clearAt=Math.max(clearAt,now+ticks+(effect.getEffectDecay()+49)/50);
+        bot.flashUntil(clearAt);
         noticed.clear();pendingLook=null;ai.dirty=true;
         ai.focusUntil=0;bot.shooting=false;bot.actions.tracked=null;
         ai.report("flashed",Integer.toString(ticks));

@@ -24,7 +24,7 @@ public final class MusicBoxes {
             String id = "blockoffensive:" + entry.getKey();
             if (!SkinCatalog.validId(id) || !sound.has("sounds") || sound.getAsJsonArray("sounds").isEmpty())
                 throw new IllegalArgumentException("Invalid MVP sound: " + id);
-            result.add(new Track(id, entry.getKey()));
+            result.add(new Track(id, MusicNames.displayName(sound, entry.getKey())));
         }
         return List.copyOf(result);
     }

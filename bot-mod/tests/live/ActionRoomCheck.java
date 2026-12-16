@@ -55,6 +55,16 @@ public class ActionRoomCheck {
     private final Map<String,TestBot> bots=new HashMap<>();
     private TestBot current;
     private volatile int clientWalk;
+    private volatile Map<Integer,Long> clientFlash=Map.of();
+    @SubscribeEvent public void flashes(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        var level=net.minecraft.client.Minecraft.m_91087_().f_91073_;
+        var active=new HashMap<Integer,Long>();
+        if(level!=null)for(var entity:level.m_104735_())
+            if(entity instanceof TestBot bot&&bot.m_6084_()&&level.m_46467_()<bot.flashEndTick())
+                active.put(bot.m_19879_(),bot.flashEndTick());
+        clientFlash=active;
+    }
     private boolean samplingClient;
     private Vec3 clientStart,botStart;
     private int botWalk;
@@ -156,6 +166,8 @@ public class ActionRoomCheck {
                 data.addProperty("utilitySource",field(choice,"mark")!=null?"marked":field(choice,"report")!=null?"intel":"dynamic");
             }
             data.addProperty("blinded",now<(Long)field(field(brain,"vision"),"blindUntil"));
+            data.addProperty("clearAt",(Long)field(field(brain,"vision"),"clearAt"));
+            data.addProperty("clientFlash",clientFlash.getOrDefault(b.m_19879_(),0L));
             data.addProperty("glance",now<(Long)field(brain,"glanceUntil")&&field(brain,"glanceTarget")!=null);
             data.addProperty("shifting",now<(Long)field(brain,"shiftUntil"));
             data.addProperty("age",b.f_19797_);

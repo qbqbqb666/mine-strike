@@ -17,6 +17,9 @@ import java.util.*;
 public final class TestBot extends PathfinderMob implements BombDamage.PlayerBody {
     private static final EntityDataAccessor<Boolean> CT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<String> AGENT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135030_);
+    private static final EntityDataAccessor<Long> FLASH_UNTIL=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_244073_);
+    void flashUntil(long tick){f_19804_.m_135381_(FLASH_UNTIL,tick);}
+    public long flashEndTick(){return f_19804_.m_135370_(FLASH_UNTIL);}
     String agent(){return f_19804_.m_135370_(AGENT);}
     public UUID owner;
     BotPlayer player;
@@ -44,7 +47,10 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
         return Mob.m_21552_().m_22268_(Attributes.f_22276_,20).m_22268_(Attributes.f_22279_,.25)
             .m_22268_(Attributes.f_22277_,64).m_22268_(Attributes.f_22281_,0);
     }
-    @Override protected void m_8097_() { super.m_8097_();f_19804_.m_135372_(CT,true);f_19804_.m_135372_(AGENT,""); }
+    @Override protected void m_8097_() {
+        super.m_8097_();f_19804_.m_135372_(CT,true);f_19804_.m_135372_(AGENT,"");
+        f_19804_.m_135372_(FLASH_UNTIL,0L);
+    }
     @Override protected void m_8099_() {} // No hidden wandering, retaliation, or original csmod goals.
     @Override public EntityDimensions m_6972_(Pose pose) {
         if(player!=null)return player.m_6972_(pose);
@@ -105,7 +111,12 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
     }
     @Override public void m_8119_() {
         float yaw=m_146908_(),pitch=m_146909_();
-        super.m_8119_();if(m_9236_().f_46443_||!m_6084_())return;
+        super.m_8119_();
+        if(!m_6084_())return;
+        if(m_9236_().f_46443_){
+            if(m_9236_().m_46467_()<flashEndTick())BotClient.flashParticle(this);
+            return;
+        }
         if(actions!=null&&actions.looking){
             actions.looking=false;
             if(brain.enabled){

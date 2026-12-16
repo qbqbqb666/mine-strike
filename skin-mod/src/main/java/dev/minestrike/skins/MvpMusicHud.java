@@ -22,7 +22,7 @@ public final class MvpMusicHud {
     }
     public static String caption(String id,boolean active) {
         String name = MusicBoxes.name(id);
-        return active && name != null ? "正在播放：" + name : null;
+        return active && name != null ? "正在向所有玩家奏响您的mvp凯歌：" + name : null;
     }
     public static void played(SoundInstance sound) { playing = MusicBoxes.name(sound.m_7904_().toString()) == null ? null : sound; }
     public static void clear() { playing = null; }
@@ -34,7 +34,7 @@ public final class MvpMusicHud {
         Row row = layout(width,height,scale);
         graphics.m_280509_(row.x(),row.y(),row.x()+row.width(),row.y()+row.height(),0xAA000000);
         int padding = Math.max(6,(int)(12*scale));
-        graphics.m_280163_(ICON,row.x()+padding,row.y()+(row.height()-row.icon())/2,0,0,row.icon(),row.icon(),row.icon(),row.icon());
+        graphics.m_280163_(MusicCovers.cover(playing.m_7904_().toString()),row.x()+padding,row.y()+(row.height()-row.icon())/2,0,0,row.icon(),row.icon(),row.icon(),row.icon());
         float textScale = Math.max(.75f,1.1f*scale);
         var pose = graphics.m_280168_(); pose.m_85836_();
         try {
