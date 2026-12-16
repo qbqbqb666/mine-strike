@@ -15,6 +15,12 @@
     "skins.lobby.PracticeLobbyMixin",
     "minecraft.practice.PracticeHealthMixin",
     "minecraft.practice.PlayerSaveAccess",
+    "tacz.audio.ShotSoundMixin",
+    "csgrenades.audio.DecoySoundMixin",
+    "csgrenades.audio.GrenadeSoundMixin",
+    "blockoffensive.audio.BombSoundMixin",
+    "blockoffensive.audio.BombClickAccess",
+    "blockoffensive.audio.BombClickMixin",
     "tacz.combat.BotTraceMixin",
     "tacz.combat.BotHitMixin",
     "superbwarfare.combat.BotHitMixin",
@@ -31,6 +37,7 @@
     "fpsmatch.shop.PracticeShopSyncMixin"
   ],
   "client": [
+    "csgrenades.audio.DecoyDisplayMixin",
     "minecraft.official.BotPortraitMixin",
     "skins.lobby.TestMenuMixin",
     "minecraft.armor.BotArmorContextMixin",

@@ -16,7 +16,17 @@ public final class ShopItemEditorScreen extends ShopPanelScreen implements MenuA
     private final EditShopSlotMenu menu;
     private final Inventory inventory;
     private EditBox name, price, ammo, group, maxBuy;
-    private Button save;
+    private Button save, labelButton;
+    private ShopHotbar.Label label;
+    private static final List<ShopHotbar.Label> LABELS=List.of(ShopHotbar.Label.DEFAULT, ShopHotbar.Label.PRIMARY,
+            ShopHotbar.Label.SECONDARY, ShopHotbar.Label.MELEE, ShopHotbar.Label.THROW, ShopHotbar.Label.OTHER);
+    private void updateLabel() {
+        boolean fixed=ShopHotbar.fixed(item());
+        labelButton.f_93623_=!fixed&&!item().m_41619_();
+        String title=item().m_41619_()?"请先添加商品":fixed?ShopHotbar.defaultLabel(item()).title
+                :label==ShopHotbar.Label.DEFAULT?"默认 · "+ShopHotbar.defaultLabel(item()).title:label.title;
+        labelButton.m_93666_(Component.m_237113_(title));
+    }
     private String error = "", initialAmmo = "";
     private boolean pending, mainChanged, adding;
     private int offset;
@@ -46,6 +56,14 @@ public final class ShopItemEditorScreen extends ShopPanelScreen implements MenuA
         maxBuy = field("购买上限", 416, 156, 104, old == null ? "" + access.mineStrikeSlot().getMaxBuyCount() : old[4], true);
         m_142416_(ShopVisuals.button(left + 434, top + 42, 86, 14, "恢复默认名称", ct, b -> name.m_94144_("")));
         m_142416_(ShopVisuals.button(left + 300, top + 286, 104, 26, "返回商店", ct, b -> back()));
+        if (old==null) label=ShopHotbar.override(item());
+        labelButton=m_142416_(ShopVisuals.button(left+300,top+244,142,24,"标签",ct,b->{
+            if (!pending) { label=LABELS.get((LABELS.indexOf(label)+1)%LABELS.size()); updateLabel(); }
+        }));
+        m_142416_(ShopVisuals.button(left+450,top+244,70,24,"恢复默认",ct,b->{
+            if (!pending) {label=ShopHotbar.Label.DEFAULT; updateLabel();}
+        }));
+        updateLabel();
         save = m_142416_(ShopVisuals.button(left + 416, top + 286, 104, 26, "保存商品", ct, b -> save()));
     }
     public void feedback(String message) { pending = false; mainChanged = false; adding = false; save.f_93623_ = true; error = message; }
@@ -53,6 +71,8 @@ public final class ShopItemEditorScreen extends ShopPanelScreen implements MenuA
         List<ItemStack> items = items();
         items.clear(); received.forEach(stack -> items.add(stack.m_41777_()));
         ShopBundles.updateEditor(menu);
+        if (mainChanged) label=ShopHotbar.override(item());
+        updateLabel();
         if (mainChanged) {
             ItemStack main = item();
             name.m_94144_(main.m_41619_() ? "" : main.m_41611_().getString());
@@ -70,7 +90,7 @@ public final class ShopItemEditorScreen extends ShopPanelScreen implements MenuA
             if (p < 0 || p > 16000 || a < 0 || a > 1000000 || g < -1 || m < 1 || m > 64) { error = "检查数值：价格 0–16000，上限 1–64"; return; }
             if (items().isEmpty()) { error = "请先点击背包中的物品"; return; }
             pending = true; save.f_93623_ = false;
-            SkinNetwork.CHANNEL.sendToServer(new SkinNetwork.ShopSave(menu.f_38840_, name.m_94155_(), p, a, g, m, !ammo.m_94155_().equals(initialAmmo)));
+            SkinNetwork.CHANNEL.sendToServer(new SkinNetwork.ShopSave(menu.f_38840_, name.m_94155_(), p, a, g, m, !ammo.m_94155_().equals(initialAmmo),label));
         } catch (NumberFormatException e) { error = "请完整填写数字"; }
     }
     private void back() { if (!pending) { pending = true; SkinNetwork.CHANNEL.sendToServer(new SkinNetwork.ShopBack(menu.f_38840_)); } }
@@ -116,6 +136,7 @@ public final class ShopItemEditorScreen extends ShopPanelScreen implements MenuA
         for (int i = 0; i < labels.length; i++) ShopVisuals.text(g, labels[i], left + xs[i], top + ys[i], ShopVisuals.MUTED);
         ShopVisuals.text(g, "监听模块", left + 300, top + 192, ShopVisuals.MUTED);
         ShopVisuals.fitText(g, menu.getListeners(), left + 300, top + 208, 220, ShopVisuals.TEXT);
+        ShopVisuals.text(g, "标签  ·  当前地图 / "+(ct?"CT":"T"), left+300, top+229, ShopVisuals.MUTED);
         if (!error.isEmpty()) ShopVisuals.fitText(g, error, left + 20, top + 334, 500, 0xFFFF9B8C);
     }
     @Override protected boolean panelClick(double x, double y, int button) {

@@ -1,5 +1,6 @@
 package dev.minestrike.bots;
 
+import dev.minestrike.bots.mixin.blockoffensive.audio.BombClickAccess;
 import club.pisquad.minecraft.csgrenades.config.ModConfig;
 import club.pisquad.minecraft.csgrenades.item.CounterStrikeGrenadeItem;
 import club.pisquad.minecraft.csgrenades.registery.ModEntities;
@@ -141,8 +142,8 @@ final class BotActions {
         return (LivingEntity)e;
     }
     private boolean visible(LivingEntity l) {
-        return l!=bot&&l.m_6084_()&&l.m_9236_()==bot.m_9236_()&&bot.m_20280_(l)<=1600
-            &&!TestSessions.team(l).isEmpty()&&bot.m_142582_(l)&&!bot.brain.vision.blocked(l);
+        return l!=bot&&l.m_6084_()&&l.m_9236_()==bot.m_9236_()
+            &&!TestSessions.team(l).isEmpty()&&bot.brain.vision.clearSight(l);
     }
     private void rotate(float yaw,float pitch) {
         bot.m_146922_(yaw);bot.m_146926_(pitch);bot.f_20885_=yaw;bot.f_20883_=yaw;p.syncPose();
@@ -371,8 +372,8 @@ final class BotActions {
         var r=PracticeBomb.room(p);
         switch(action) {
             case "take" -> {r.issue(p);return "已领取房间 C4";}
-            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在当前房间合法包区落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();BotEvents.sound(bot,bot.m_20182_(),BotEvents.Sound.INTERACT);return "安装中";}
-            case "defuse" -> {r.defuse(p);defusing=true;BotEvents.sound(bot,bot.m_20182_(),BotEvents.Sound.INTERACT);return "拆除中";}
+            case "plant" -> {require(plantTicks==0&&r.canPlant(p),"需 T 手持测试包，在当前房间合法包区落地安装");plantOrigin=bot.m_20182_();plantTicks=p.m_21205_().m_41779_();((BombClickAccess)p.m_21205_().m_41720_()).bots$click(p.m_9236_(),p);return "安装中";}
+            case "defuse" -> {r.defuse(p);defusing=true;return "拆除中";}
             case "cancel" -> {cancelUse();return "已取消";}
             default -> throw new IllegalArgumentException("take/plant/defuse/cancel");
         }

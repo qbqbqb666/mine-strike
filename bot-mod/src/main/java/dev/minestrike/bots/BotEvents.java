@@ -103,6 +103,7 @@ public final class BotEvents {
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e) {
         if(e.phase==TickEvent.Phase.END&&e.player instanceof ServerPlayer p&&TestSessions.active(p)) {
+            if (!(p instanceof BotPlayer)) dev.minestrike.skins.ShopHotbar.refresh(p);
             p.m_36324_().m_38705_(20);
             if(p.m_9236_()!=TestSessions.get(p).map().getServerLevel())TestSessions.exit(p);
         }
@@ -127,31 +128,60 @@ public final class BotEvents {
                 ||e.getEntity() instanceof TestBot||attacker instanceof ServerPlayer p&&TestSessions.active(p)))e.setCanceled(true);
     }
     enum Sound {
-        STEP(14,36),RUN(20,44),LAND(18,44),FIRE(38,66),RELOAD(11,32),THROW(13,32),INTERACT(15,40);
-        final int range,memory;
-        Sound(int range,int memory){this.range=range;this.memory=memory;}
+        STEP(36),RUN(44),LAND(44),FIRE(66),RELOAD(32),THROW(32),IMPACT(24),DECOY(66),BEEP(12),INTERACT(40);
+        final int memory;
+        Sound(int memory){this.memory=memory;}
     }
     static void sound(LivingEntity source,Vec3 origin,Sound kind){
+        double range=switch(kind){
+            case STEP,RUN -> BotHearing.steps();
+            case RELOAD -> com.tacz.guns.config.common.GunConfig.DEFAULT_GUN_OTHER_SOUND_DISTANCE.get();
+            default -> 16;
+        };
+        double volume=switch(kind){
+            case THROW -> .2;
+            case STEP,RUN -> BotHearing.stepVolume(source,origin);
+            default -> 1;
+        };
+        sound(source,origin,kind,range,volume);
+    }
+    private static void sound(LivingEntity source,Vec3 origin,Sound kind,double range,double volume){
         LivingEntity actor=source instanceof BotPlayer player?player.body:source;
-        if(actor==null||!(actor.m_9236_() instanceof net.minecraft.server.level.ServerLevel level))return;
+        if(actor==null||range<=0||volume<=0||!(actor.m_9236_() instanceof net.minecraft.server.level.ServerLevel level))return;
         String side=TestSessions.team(actor);
         if(side.isEmpty())return;
-        if(source!=actor)origin=actor.m_20182_();
-        for(var listener:level.m_6443_(TestBot.class,new AABB(origin,origin).m_82400_(kind.range+3),
+        for(var listener:level.m_6443_(TestBot.class,new AABB(origin,origin).m_82400_(range),
                 b->b.brain!=null&&b.brain.enabled&&!side.equals(b.team())))
-            listener.brain.hear(actor,origin,kind);
+            listener.brain.hear(actor,origin,kind,range,volume);
+    }
+    public static void shot(LivingEntity source,int range,float volume){
+        sound(source,source.m_20182_(),Sound.FIRE,range,volume);
+    }
+    public static String decoyVoice(Entity owner){
+        if(owner instanceof TestBot bot&&bot.player!=null)
+            for(var stack:bot.player.m_150109_().f_35974_)
+                if(stack.m_41720_() instanceof com.tacz.guns.api.item.IGun gun)return gun.getGunId(stack).toString();
+        return null;
+    }
+    public static void grenade(club.pisquad.minecraft.csgrenades.entity.CounterStrikeGrenadeEntity item,boolean decoy){
+        if(item.m_19749_() instanceof LivingEntity actor)
+            sound(actor,item.m_20182_(),decoy?Sound.DECOY:Sound.IMPACT,decoy?48:16,decoy?.8:.09);
+    }
+    public static void interaction(LivingEntity source,Vec3 position){
+        sound(source,position,Sound.INTERACT,48,3);
+    }
+    public static void beep(com.phasetranscrystal.blockoffensive.entity.CompositionC4Entity device){
+        var actor=device.getOwner(); if(actor!=null)
+            sound(actor,device.m_20182_(),Sound.BEEP,dev.minestrike.skins.BombAudio.BEEP_RANGE,1);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void step(VanillaGameEvent e){
         if(!(e.getLevel() instanceof net.minecraft.server.level.ServerLevel)
                 ||!(e.getCause() instanceof LivingEntity actor)||actor.m_20067_())return;
         var event=e.getVanillaEvent();
-        if(event==net.minecraft.world.level.gameevent.GameEvent.f_157770_&&actor.f_19789_>=.55f)
+        if(event==net.minecraft.world.level.gameevent.GameEvent.f_157770_&&actor.f_19789_>3f)
             sound(actor,e.getEventPosition(),Sound.LAND);
         else if(event==net.minecraft.world.level.gameevent.GameEvent.f_157785_&&!actor.m_6144_())
             sound(actor,e.getEventPosition(),actor.m_20142_()?Sound.RUN:Sound.STEP);
-    }
-    @SubscribeEvent(priority=EventPriority.LOWEST) public static void fired(com.tacz.guns.api.event.common.GunFireEvent e){
-        if(e.getLogicalSide().isServer())sound(e.getShooter(),e.getShooter().m_20182_(),Sound.FIRE);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void reload(com.tacz.guns.api.event.common.GunReloadEvent e){
         if(e.getLogicalSide().isServer())sound(e.getEntity(),e.getEntity().m_20182_(),Sound.RELOAD);

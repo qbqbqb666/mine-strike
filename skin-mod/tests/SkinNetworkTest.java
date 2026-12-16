@@ -1,3 +1,4 @@
+import dev.minestrike.skins.ShopHotbar;
 import dev.minestrike.skins.SkinNetwork;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.EncoderException;
@@ -29,7 +30,7 @@ public class SkinNetworkTest {
             SkinNetwork.ShopEditAction.encode(edit,requestBytes);
             if (!edit.equals(SkinNetwork.ShopEditAction.decode(requestBytes))) throw new AssertionError("Independent delete request");
             requestBytes.clear();
-            var save = new SkinNetwork.ShopSave(3,"神秘武器 · 测试",16000,120,-1,2,true);
+            var save = new SkinNetwork.ShopSave(3,"神秘武器 · 测试",16000,120,-1,2,true,ShopHotbar.Label.SECONDARY);
             SkinNetwork.ShopSave.encode(save,requestBytes);
             if (!save.equals(SkinNetwork.ShopSave.decode(requestBytes))) throw new AssertionError("Item name and fields round trip");
             requestBytes.clear();

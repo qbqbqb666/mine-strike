@@ -44,6 +44,10 @@ final class BotPlayer extends FakePlayer {
         room=new TestSessions.State(host.map(),host.settings(),null,bot.team(),host.epoch(),shops);
         syncPose();
     }
+    void step(net.minecraft.core.BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
+        syncPose();
+        super.m_7355_(pos,state);
+    }
     void syncPose() {
         m_7678_(body.m_20185_(),body.m_20186_(),body.m_20189_(),body.m_146908_(),body.m_146909_());
         f_20885_=body.m_146908_();f_20883_=f_20885_;

@@ -24,10 +24,13 @@ public final class ShopBundles {
     public static CompoundTag ammoTag(CompoundTag original) {
         if (original == null) return null;
         CompoundTag tag = original.m_6426_();
-        for (String key : List.of(RoundItems.ONLY, RoundItems.EPOCH, RECEIPT, PART)) tag.m_128473_(key);
+        for (String key : List.of(RoundItems.ONLY, RoundItems.EPOCH, RECEIPT, PART, ShopHotbar.KEY)) tag.m_128473_(key);
         return tag.m_128456_() ? null : tag;
     }
 
+    static boolean extra(ItemStack stack) {
+        return stack.m_41783_()!=null && stack.m_41783_().m_128451_(PART)>0;
+    }
     public static boolean isBundle(ShopSlot slot) {
         CompoundTag tag = slot.process().m_41783_();
         return tag != null && !tag.m_128437_(ITEMS, 10).isEmpty();

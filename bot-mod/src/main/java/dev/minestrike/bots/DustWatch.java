@@ -107,7 +107,7 @@ final class DustWatch {
     private boolean visible(TestBot bot,Vec3 eye,String key){
         Vec3 end=eyes(key);
         double d=eye.m_82557_(end);
-        return d>6&&d<1600&&clear(bot,eye,end);
+        return d>6&&d<Math.pow(bot.brain.vision.viewDistance(),2)&&clear(bot,eye,end);
     }
     private String look(TestBot bot,Vec3 eye,Gate g){
         if(visible(bot,eye,g.outside))return g.outside;

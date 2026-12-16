@@ -66,7 +66,7 @@ public class MatchFeedbackTest {
         var flash=new ResourceLocation("csgrenades","flashbang");
         var smoke=new ResourceLocation("csgrenades","smokegrenade");
         var loadout=new TeamEquipment.Loadout(gun,List.of(smoke,flash,flash,new ResourceLocation("csgrenades","hegrenade")));
-        var state=new TeamEquipment("ct",Map.of(id,loadout,UUID.randomUUID(),new TeamEquipment.Loadout(null,List.of())));
+        var state=new TeamEquipment("ct",Map.of(id,loadout,UUID.randomUUID(),new TeamEquipment.Loadout(null,List.of())),2400,3400);
         check(loadout.equals(state.visible(id,"ct","ct")),"Own side sees equipped items");
         check(state.visible(id,"ct","t")==null&&state.visible(id,"t","t")==null&&state.visible(id,"spectator","ct")==null,"Opposite row, stale side and spectators hidden");
         check(state.visible(UUID.randomUUID(),"ct","ct")==null,"Roster matched by UUID");

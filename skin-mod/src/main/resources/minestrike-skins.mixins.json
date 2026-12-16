@@ -54,6 +54,7 @@
     "blockoffensive.hud.ArmorHudMixin",
     "tacz.aim.AimInputMixin",
     "tacz.aim.AimKeyMixin",
+    "tacz.aim.SsgAnimationMixin",
     "tacz.aim.ScopeMagnificationMixin",
     "tacz.aim.ScopePositionMixin",
     "tacz.aim.ScopeRenderMixin",

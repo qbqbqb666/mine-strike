@@ -14,7 +14,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.*;
 
 public final class MatchFeedback {
-    public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(MineStrikeSkins.ID,"match_feedback"),()->"2","2"::equals,"2"::equals);
+    public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation(MineStrikeSkins.ID,"match_feedback"),()->"3","3"::equals,"3"::equals);
     public record Notice(UUID id,String map) {
         public static void encode(Notice v,FriendlyByteBuf b){b.m_130077_(v.id);b.m_130072_(v.map,512);}
         public static Notice decode(FriendlyByteBuf b){return new Notice(b.m_130259_(),b.m_130136_(512));}

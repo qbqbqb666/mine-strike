@@ -4,16 +4,16 @@ import java.util.Random;
 import net.minecraft.world.phys.Vec3;
 
 enum Difficulty {
-    EASY(9,16,24, new Timing(6,3,48), new Hearing(-2,6,0), new Weights(35,35,20,10),
+    EASY(9,16,24, new Timing(6,3,48), new Hearing(6,0), new Weights(35,35,20,10),
         new Accuracy(1.8,1.5,12,18,4,6,.15,.08,.61,.05,.022)),
-    NORMAL(5,10,11, new Timing(4,2,38), new Hearing(0,8,3), new Weights(15,40,25,20),
+    NORMAL(5,10,11, new Timing(4,2,38), new Hearing(8,3), new Weights(15,40,25,20),
         new Accuracy(1,1,7,11,2,4,.10,.05,.78,.069,.023)),
-    HARD(2,6,4, new Timing(2,1,28), new Hearing(2,10,6), new Weights(5,35,30,30),
+    HARD(2,6,4, new Timing(2,1,28), new Hearing(10,6), new Weights(5,35,30,30),
         new Accuracy(.55,.65,3,6,1,2,.05,.03,.84,.11,.0215));
 
     enum Movement { STAND, STRAFE, RUN, JUMP }
     private record Timing(int urgent,int orient,int glance){}
-    record Hearing(int rangeBonus,int sectors,int extraTicks){}
+    record Hearing(int sectors,int extraTicks){}
     private record Weights(int stand,int strafe,int run,int jump){
         Weights {
             if(stand+strafe+run+jump!=100)throw new IllegalArgumentException("移动权重之和应为 100");

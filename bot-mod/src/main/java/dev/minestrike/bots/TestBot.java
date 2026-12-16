@@ -146,6 +146,9 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
         }
         super.onRemovedFromWorld();
     }
+    @Override protected void m_7355_(net.minecraft.core.BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
+        if(player!=null&&!m_9236_().f_46443_&&!m_6144_()&&!m_20067_())player.step(pos,state);
+    }
     @Override public void m_7023_(Vec3 input) {
         if(actions!=null && actions.manualTravel(input))return;
         super.m_7023_(input);
@@ -212,7 +215,7 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
     private boolean enemy(LivingEntity entity) {
         if(entity==this||!entity.m_6084_()||entity.m_9236_()!=m_9236_())return false;
         String side=TestSessions.team(entity);
-        return !side.isEmpty()&&!side.equals(team())&&m_21574_().m_148306_(entity)&&!brain.vision.blocked(entity);
+        return !side.isEmpty()&&!side.equals(team())&&brain.vision.clearSight(entity);
     }
     static Vec3 aimPoint(LivingEntity target) {
         return target.m_20182_().m_82520_(0,target.m_20206_()*.65,0);
@@ -223,9 +226,9 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
         if(drawn!=m_21205_()) { operator.initialData();operator.draw(this::m_21205_);drawn=m_21205_(); }
         if(!shooting) { operator.aim(actions.aim);return; }
 
-        LivingEntity targetEntity=actions.tracked;double closest=40*40;
+        LivingEntity targetEntity=actions.tracked;double closest=Double.POSITIVE_INFINITY;
         if(targetEntity!=null && !enemy(targetEntity)) { fire="目标非可见敌方";return; }
-        if(targetEntity==null && !brain.enabled)for(LivingEntity e:m_9236_().m_6443_(LivingEntity.class,m_20191_().m_82400_(40),this::enemy)) {
+        if(targetEntity==null && !brain.enabled)for(LivingEntity e:m_9236_().m_6443_(LivingEntity.class,m_20191_().m_82400_(brain.vision.viewDistance()),this::enemy)) {
             double d=m_20280_(e);if(d<closest) { closest=d;targetEntity=e; }
         }
         if(targetEntity==null) { fire="没有可见敌方";operator.aim(false);return; }

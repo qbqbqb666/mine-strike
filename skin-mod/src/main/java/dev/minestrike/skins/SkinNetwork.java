@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public final class SkinNetwork {
     private static final int MAX_JSON = 65536;
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MineStrikeSkins.ID, "main"), () -> "8", "8"::equals, "8"::equals);
+            new ResourceLocation(MineStrikeSkins.ID, "main"), () -> "9", "9"::equals, "9"::equals);
 
     public record Request(boolean save, String choices) {
         public static void encode(Request value, FriendlyByteBuf buf) {
@@ -93,9 +93,12 @@ public final class SkinNetwork {
             var c=supplier.get(); c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ExpandedShopClient.accept(v.counts))); c.setPacketHandled(true);
         }
     }
-    public record ShopSave(int menu, String name, int price, int ammo, int group, int maxBuy, boolean ammoChanged) {
-        public static void encode(ShopSave v, FriendlyByteBuf b) { b.writeInt(v.menu); b.m_130072_(v.name,80); b.writeInt(v.price); b.writeInt(v.ammo); b.writeInt(v.group); b.writeInt(v.maxBuy); b.writeBoolean(v.ammoChanged); }
-        public static ShopSave decode(FriendlyByteBuf b) { return new ShopSave(b.readInt(),b.m_130136_(80),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readBoolean()); }
+    public record ShopSave(int menu, String name, int price, int ammo, int group, int maxBuy, boolean ammoChanged, ShopHotbar.Label label) {
+        public ShopSave(int menu, String name, int price, int ammo, int group, int maxBuy, boolean ammoChanged) {
+            this(menu,name,price,ammo,group,maxBuy,ammoChanged,ShopHotbar.Label.DEFAULT);
+        }
+        public static void encode(ShopSave v, FriendlyByteBuf b) { b.writeInt(v.menu); b.m_130072_(v.name,80); b.writeInt(v.price); b.writeInt(v.ammo); b.writeInt(v.group); b.writeInt(v.maxBuy); b.writeBoolean(v.ammoChanged); b.m_130068_(v.label); }
+        public static ShopSave decode(FriendlyByteBuf b) { return new ShopSave(b.readInt(),b.m_130136_(80),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readBoolean(),b.m_130066_(ShopHotbar.Label.class)); }
         public static void handle(ShopSave v, Supplier<NetworkEvent.Context> supplier) {
             var c=supplier.get(); c.enqueueWork(() -> { if(c.getSender()!=null) ShopExpansion.save(c.getSender(),v); }); c.setPacketHandled(true);
         }

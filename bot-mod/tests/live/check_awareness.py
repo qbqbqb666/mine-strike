@@ -26,11 +26,13 @@ def steps(quiet=False,wall=False):
         if samples[-1][0]>=24:break
     print('steps',quiet,wall,round(s['x']-initial['x'],2),samples[::3])
     assert s['x']>initial['x']+.3
-    if quiet or wall:
+    if quiet:
         assert all(abs(y+90)<8 and c==-1 for _,y,c in samples)
     else:
         assert any(abs(y+90)>35 for _,y,c in samples)
-    if wall:run('wall off 103 66')
+    if wall:
+        assert all(c==-1 for _,_,c in samples),samples
+        run('wall off 103 66')
     run('exit')
 
 def encounter(level,side):
@@ -57,7 +59,7 @@ if __name__=='__main__':
     steps()
     steps(True)
     steps(wall=True)
-    check('真实脚步触发转向，静步和远处隔墙脚步不触发')
+    check('真实脚步与近处薄墙脚步触发转向，隔墙不锁敌，静步不触发')
     for level in ['easy','normal','hard']:
         for side in ['front','rear']:encounter(level,side)
     check('三档 demo 实际近遇、受击转身、位移与确认')

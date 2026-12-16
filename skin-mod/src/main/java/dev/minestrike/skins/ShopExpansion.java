@@ -179,6 +179,11 @@ public final class ShopExpansion {
         if (packet.ammoChanged() && !ShopAmmo.configure(stack, packet.ammo())) {
             message(player, "该物品不支持弹药设置，或武器资源尚未加载。"); return;
         }
+        if (packet.label()!=ShopHotbar.Label.DEFAULT && (ShopHotbar.fixed(stack)
+                || packet.label()==ShopHotbar.Label.C4 || packet.label()==ShopHotbar.Label.STORED)) {
+            message(player, "该标签由物品类型决定。"); return;
+        }
+        ShopHotbar.configure(stack,packet.label());
         draft.set(0, stack);
         ItemStack bundle = ShopBundles.pack(draft);
         slot.setItemSupplier(() -> bundle.m_41777_());
@@ -196,6 +201,7 @@ public final class ShopExpansion {
         if (item.m_41619_()) { message(player, "该背包格已为空，请重新选择。"); return; }
         List<ItemStack> items = ShopBundles.items(menu);
         if (items.size() >= ShopBundles.MAX_ITEMS) { message(player, "一个商品最多包含 " + ShopBundles.MAX_ITEMS + " 项物品。"); return; }
+        ShopHotbar.configure(item,ShopHotbar.Label.DEFAULT);
         items.add(item);
         ShopBundles.syncEditor(player, menu);
     }

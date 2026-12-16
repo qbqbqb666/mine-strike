@@ -229,19 +229,21 @@ public final class PersonalAI {
         var d=point.m_82546_(bot.m_20182_());
         return soundDirection.m_82526_(d)>.8*Math.hypot(d.f_82479_,d.f_82481_);
     }
-    void hear(LivingEntity actor,Vec3 origin,BotEvents.Sound kind){
+    void hear(LivingEntity actor,Vec3 origin,BotEvents.Sound kind,double range,double volume){
         if(!participant(actor))return;
         long t=now();
         Vec3 d=origin.m_82546_(bot.m_20182_());
         double distance=d.m_82553_();
-        double range=kind.range+skill().hearing.rangeBonus();
-        if(Math.hypot(d.f_82479_,d.f_82481_)<.25)return;
-        boolean wall=distance<=range&&!DustWatch.clear(bot,bot.m_146892_(),origin.m_82520_(0,.65,0));
-        if(wall)range*=kind==BotEvents.Sound.FIRE?.72:.54;
-        if(distance>range||t-soundAt<4&&kind!=BotEvents.Sound.FIRE&&!soundKind.equals("ALLY")){
+        if(Math.hypot(d.f_82479_,d.f_82481_)<.25||distance>=range)return;
+        boolean shot=kind==BotEvents.Sound.FIRE||kind==BotEvents.Sound.DECOY;
+        if(kind==BotEvents.Sound.BEEP&&listening(t)&&!soundKind.equals("BEEP"))return;
+        double occlusion=BotHearing.obstruction(bot,origin.m_82520_(0,shot?.9:.25,0));
+        boolean wall=occlusion>0;
+        double gain=BotHearing.gain(kind,distance,range,volume,occlusion);
+        if(gain<.01||t-soundAt<4&&!shot&&!soundKind.equals("ALLY")){
             if(t>=logAt){
                 BotMod.LOG.debug("[bot-sound] {} {} {} filter={} distance={} wall={}",bot.m_19879_(),t,kind,
-                    distance>range?"range":"repeat",distance,wall);
+                    gain<.01?"quiet":"repeat",distance,wall);
                 logAt=t+16;
             }
             return;
@@ -260,7 +262,7 @@ public final class PersonalAI {
         soundUntil=Math.max(soundUntil,t+kind.memory+skill().hearing.extraTicks()-(wall?5:0));
         soundAt=t;dirty=true;
         if(personal!=null&&personal.round!=null&&t>=shareAt&&distance>6
-                &&(kind==BotEvents.Sound.FIRE||kind==BotEvents.Sound.INTERACT||kind==BotEvents.Sound.RUN)){
+                &&(shot||kind==BotEvents.Sound.INTERACT||kind==BotEvents.Sound.RUN)){
             shareAt=t+44;
             for(var mate:personal.others)if(bot.m_20280_(mate)<36&&mate.m_6084_()&&mate.brain.enabled)
                 mate.brain.hint(t,direction);
@@ -322,6 +324,9 @@ public final class PersonalAI {
         if(dust==null)return;
         boolean stationed=watch!=null&&behavior.equals("guard")&&!moving;
         if(!stationed&&!moving)return;
+        if(moving&&!dust.climbing()&&!vision.pending(t)&&vision.corners.look(bot,actions,t)){
+            glanceTarget=null;glanceUntil=0;return;
+        }
         if(nextGlance==0)nextGlance=t+skill().glance(perception);
         if(t>=nextGlance){
             nextGlance=t+skill().glance(perception);
@@ -1091,6 +1096,7 @@ public final class PersonalAI {
         if(hitDirection!=null||listening(t)&&!responded||focusUntil!=0)planning=true;
         if(t>=focusUntil)focusUntil=0;
         var enemy=vision.scan(t,sensed,planning);
+        if(enemy!=null||vision.pendingLook!=null){vision.corners.reset();glanceTarget=null;glanceUntil=0;}
         observe(enemy);
         var room=TeamDispatch.room(bot);
         if(room!=null){

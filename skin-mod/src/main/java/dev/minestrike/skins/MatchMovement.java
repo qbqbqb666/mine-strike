@@ -70,6 +70,29 @@ public final class MatchMovement {
             value = net.minecraftforge.api.distmarker.Dist.CLIENT)
     public static final class Client {
         private record InputContext(Object player, Object level) {}
+        private static boolean locked() {
+            return ExpandedShopClient.practiceTeam.isEmpty() && (com.phasetranscrystal.blockoffensive.client.data.CSClientData.isWaiting
+                    || com.phasetranscrystal.blockoffensive.client.data.CSClientData.isPause);
+        }
+        private static void releaseAttack() {
+            var mc = net.minecraft.client.Minecraft.m_91087_();
+            for (var key : new net.minecraft.client.KeyMapping[]{mc.f_91066_.f_92096_, com.tacz.guns.client.input.ShootKey.SHOOT_KEY}) {
+                key.m_7249_(false);
+                while (key.m_90859_()) {}
+            }
+            com.tacz.guns.client.input.ShootKey.shootControllerTick(false);
+        }
+        @net.minecraftforge.eventbus.api.SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
+        public static void freezeAttack(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
+            if (event.phase == net.minecraftforge.event.TickEvent.Phase.START && locked()
+                    && com.phasetranscrystal.blockoffensive.client.BOClientEvent.checkLocalPlayerHand()) releaseAttack();
+        }
+        @net.minecraftforge.eventbus.api.SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST, receiveCanceled = true)
+        public static void releaseMouse(net.minecraftforge.client.event.InputEvent.MouseButton.Pre e) {
+            if (e.isCanceled() && e.getAction() == org.lwjgl.glfw.GLFW.GLFW_RELEASE && locked()
+                    && (com.tacz.guns.client.input.ShootKey.SHOOT_KEY.m_90830_(e.getButton())
+                    || net.minecraft.client.Minecraft.m_91087_().f_91066_.f_92096_.m_90830_(e.getButton()))) releaseAttack();
+        }
         private static final UnlockKeys unlockKeys = new UnlockKeys();
         @net.minecraftforge.eventbus.api.SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
         public static void unlock(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
@@ -77,8 +100,7 @@ public final class MatchMovement {
             var global = com.phasetranscrystal.fpsmatch.common.client.FPSMClient.getGlobalData();
             Object key = mc.f_91074_ != null && mc.f_91073_ != null && global.equalsGame("cs") && !global.isSpectator()
                     ? new InputContext(mc.f_91074_, mc.f_91073_) : null;
-            boolean frozen = ExpandedShopClient.practiceTeam.isEmpty() && (com.phasetranscrystal.blockoffensive.client.data.CSClientData.isWaiting
-                    || com.phasetranscrystal.blockoffensive.client.data.CSClientData.isPause);
+            boolean frozen = locked();
             boolean ready = event.phase == net.minecraftforge.event.TickEvent.Phase.END && mc.m_91302_() && mc.f_91080_ == null;
             if (!unlockKeys.update(key, frozen, ready)) return;
             var options = mc.f_91066_;

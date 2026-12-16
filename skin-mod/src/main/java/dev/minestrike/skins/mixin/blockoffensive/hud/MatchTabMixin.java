@@ -8,6 +8,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(targets="com.phasetranscrystal.blockoffensive.client.screen.hud.CSGameTabRenderer",remap=false)
 public abstract class MatchTabMixin {
+    @Inject(method="render",at=@At("TAIL"))
+    private void minestrike$compensation(net.minecraft.client.gui.GuiGraphics g, int width,
+            java.util.List<net.minecraft.client.multiplayer.PlayerInfo> rows, net.minecraft.world.scores.Scoreboard board,
+            net.minecraft.world.scores.Objective objective, CallbackInfo ci) {
+        var state=MatchFeedback.Client.equipment();
+        if (state.ctBonus()<=0 || state.tBonus()<=0) return;
+        int x=Math.min(width-8,width/2+200)-137, y=(g.m_280206_()-280)/2+140;
+        minestrike$bonus(g,x,y-16,"CT",state.ctBonus(),0xff9bd7ff);
+        minestrike$bonus(g,x,y+6,"T",state.tBonus(),0xffffd58c);
+    }
+    @Unique private static void minestrike$bonus(net.minecraft.client.gui.GuiGraphics g,int x,int y,String side,int amount,int color) {
+        var font=net.minecraft.client.Minecraft.m_91087_().f_91062_;
+        String money="$"+amount;
+        g.m_280488_(font,side,x,y,color);
+        g.m_280488_(font,"战败补偿",x+16,y,0xffdee2e5);
+        int tier=Math.max(0,Math.min(4,(amount-1400)/500));
+        for(int i=0;i<4;i++) {
+            int left=x+62+i*10;
+            g.m_280509_(left,y+3,left+8,y+6,i<tier?color:0x60878e96);
+        }
+        g.m_280488_(font,money,x+137-font.m_92895_(money),y,color);
+    }
     @Inject(method="renderPlayerRow",at=@At("TAIL"))
     private void minestrike$dot(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.multiplayer.PlayerInfo info,
             int x, int y, int width, int height, int tint, CallbackInfo ci) {

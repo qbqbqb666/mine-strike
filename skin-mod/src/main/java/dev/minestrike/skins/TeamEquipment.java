@@ -16,7 +16,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import java.util.*;
 
 @Mod.EventBusSubscriber(modid = MineStrikeSkins.ID)
-public record TeamEquipment(String side, Map<UUID,Loadout> players) {
+public record TeamEquipment(String side, Map<UUID,Loadout> players, int ctBonus, int tBonus) {
+    public TeamEquipment(String side, Map<UUID,Loadout> players) { this(side,players,0,0); }
     public static final TeamEquipment EMPTY = new TeamEquipment("", Map.of());
     private static final Map<ServerPlayer,TeamEquipment> sent = new WeakHashMap<>();
 
@@ -63,7 +64,7 @@ public record TeamEquipment(String side, Map<UUID,Loadout> players) {
             UUID id = data.getOwner();
             FPSMCore.getInstance().getPlayerByUUID(id).ifPresent(player -> result.put(id, read(player)));
         }
-        return new TeamEquipment(side, result);
+        return new TeamEquipment(side, result, map.getNextRoundMinMoney(map.getCTTeam()), map.getNextRoundMinMoney(map.getTTeam()));
     }
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event) {
@@ -92,6 +93,7 @@ public record TeamEquipment(String side, Map<UUID,Loadout> players) {
             buf.writeByte(equipment.items.size());
             equipment.items.forEach(buf::m_130085_);
         });
+        buf.writeInt(state.ctBonus); buf.writeInt(state.tBonus);
     }
 
     public static TeamEquipment decode(FriendlyByteBuf buf) {
@@ -106,6 +108,6 @@ public record TeamEquipment(String side, Map<UUID,Loadout> players) {
             for (int n = 0; n < size; n++) items.add(buf.m_130281_());
             if (rows.put(id, new Loadout(gun, items)) != null) throw new IllegalArgumentException("Duplicate player");
         }
-        return new TeamEquipment(side, rows);
+        return new TeamEquipment(side, rows, buf.readInt(), buf.readInt());
     }
 }

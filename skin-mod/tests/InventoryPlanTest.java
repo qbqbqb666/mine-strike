@@ -1,4 +1,6 @@
 import dev.minestrike.skins.InventoryPlan;
+import dev.minestrike.skins.ShopHotbar;
+import dev.minestrike.skins.ShopHotbar.Label;
 import dev.minestrike.skins.InventoryPlan.Stack;
 import net.minecraft.nbt.CompoundTag;
 import java.util.*;
@@ -18,6 +20,23 @@ public class InventoryPlanTest {
         return result;
     }
     public static void main(String[] args) {
+        Label[] items = new Label[36];
+        Arrays.fill(items,Label.DEFAULT);
+        var order=List.of(Label.OTHER,Label.PRIMARY,Label.THROW,Label.MELEE,Label.SECONDARY,Label.THROW,Label.STORED);
+        for(int i=0;i<order.size();i++)items[i]=order.get(i);
+        int[] arranged=ShopHotbar.plan(items);
+        check(Arrays.equals(Arrays.copyOf(arranged,6),new int[]{1,4,3,2,5,0}) && arranged[35]==6,"free fifth slot and kit");
+        items[8]=Label.C4;
+        check(Arrays.equals(Arrays.copyOf(ShopHotbar.plan(items),7),new int[]{1,4,3,2,8,5,0}),"C4 priority");
+        var rng=new Random(303);
+        for(int k=0;k<5000;k++){
+            for(int i=0;i<36;i++)items[i]=Label.values()[rng.nextInt(Label.values().length)];
+            int[] layout=ShopHotbar.plan(items);
+            boolean[] used=new boolean[36];
+            for(int i:layout)if(i>=0){check(!used[i],"duplicate item");used[i]=true;}
+            for(int i=0;i<36;i++)check(used[i]==(items[i]!=Label.DEFAULT),"lost item");
+        }
+        System.out.println("PASS: fixed slots, C4, kit and 5000 randomized inventory layouts");
         Stack a = item("tacz:ak47", "one", 1, 1), b = item("tacz:glock_17", "one", 1, 1);
         var empty = List.of(InventoryPlan.EMPTY, InventoryPlan.EMPTY);
         var bundle = List.of(a, b);
