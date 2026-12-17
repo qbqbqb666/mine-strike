@@ -25,6 +25,7 @@ public final class MatchDamage {
     }
     public static void start(CSGameMap map) { if(map.isStart)totals.put(map,new HashMap<>()); }
     public static void end(CSGameMap map) { totals.remove(map); }
+    public static Map<UUID,Double> snapshot(CSGameMap map) { return Map.copyOf(totals.getOrDefault(map,Map.of())); }
     public static String team(CSGameMap map,UUID id) {
         if(map.getTTeam().hasPlayer(id))return "t";
         if(map.getCTTeam().hasPlayer(id))return "ct";

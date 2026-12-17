@@ -34,14 +34,18 @@ final class PersonalEconomy {
         int money=p.bot.player.shop.getPlayerShopData(p.bot.player).getMoney();
         boolean full=money>=prices.full();
         String plan=full?"auto":money>=prices.minimum()?"limited":"save";
-        sniper=prices.sniper()||full&&!prices.main()&&p.others.size()>=2&&p.others.stream()
-            .noneMatch(b->b.brain.personal!=null&&b.brain.personal.economy.sniper||b.brain.hasSniper());
+        boolean awpHero=StarHero.prefersAwp(p.ai.hero());
+        boolean avoidsAwp=StarHero.avoidsAwp(p.ai.hero());
+        boolean teammateSniper=p.others.stream()
+            .anyMatch(b->b.brain.personal!=null&&b.brain.personal.economy.sniper||b.brain.hasSniper());
+        boolean normalSniper=full&&!prices.main()&&p.others.size()>=2&&!teammateSniper;
+        sniper=prices.sniper()||((awpHero?!prices.main():normalSniper)&&(!avoidsAwp||p.random.nextInt(100)<10));
         if(p.round!=null)p.ai.dust.sniper=sniper;
         int reserve=0;
         if(!full&&p.room.demo!=null&&p.round.number>1)
             reserve=Math.max(0,prices.nextFull()-p.room.demo.nextIncome(p.bot));
         if(sniper&&!prices.main()){
-            if(money>=prices.big()||money>=prices.light()&&p.random.nextInt(3)==0)plan="sniper";
+            if(money>=prices.big()||money>=prices.light()&&(awpHero||p.random.nextInt(3)==0))plan="sniper";
             else if(p.room.demo!=null&&prices.big()<=16000){
                 reserve=Math.max(money-prices.minimum(),prices.big()-p.room.demo.nextIncome(p.bot));
                 plan=reserve<money?"limited":"save";

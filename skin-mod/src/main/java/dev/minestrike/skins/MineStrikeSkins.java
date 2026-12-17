@@ -111,6 +111,7 @@ public final class MineStrikeSkins {
         Map<UUID, Map<String, String>> game = new HashMap<>();
         for (UUID uuid : map.getMapTeams().getJoinedUUID()) game.put(uuid, Map.copyOf(choices(map,uuid)));
         matches.put(map, game);
+        MatchHistory.begin(map);
     }
 
     public static void end(CSGameMap map) {

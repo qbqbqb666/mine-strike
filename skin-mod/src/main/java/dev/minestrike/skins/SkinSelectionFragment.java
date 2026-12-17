@@ -25,11 +25,15 @@ import java.util.*;
 public final class SkinSelectionFragment extends Fragment {
     private boolean matchPage;
     private MatchLobby.State lobby;
-    private LinearLayout skinPane, matchPane;
-    private PixelTile skinTab, matchTab, roomInfo, teamT, teamCT, readyInfo, readyButton, endInfo, endButton, lobbyMessage;
-    private ScrollView matchViewport;
+    private LinearLayout skinPane, matchPane, starPane, historyPane;
+    private PixelTile skinTab, matchTab, starTab, historyTab, roomInfo, teamT, teamCT, readyInfo, readyButton, endInfo, endButton, lobbyMessage, starInfo;
+    private ScrollView matchViewport, starViewport, historyViewport;
+    private String selectedHistory;
+    private String historyKey;
     private final PixelTile[] seats = new PixelTile[10], remove = new PixelTile[10], add = new PixelTile[2],
             teams = new PixelTile[2], levels = new PixelTile[3];
+    private final Map<String, PixelTile> starNames = new LinkedHashMap<>(), starAddT = new LinkedHashMap<>(),
+            starAddCT = new LinkedHashMap<>();
     private static final String[] LEVELS = {"easy","normal","hard"};
     private ImageView background;
     private View leftSpace, rightSpace;
@@ -69,10 +73,16 @@ public final class SkinSelectionFragment extends Fragment {
         LinearLayout navigation = row(context);
         skinTab = tile(context, "皮肤选择", null, true, null);
         matchTab = tile(context, "比赛阶段", null, true, null);
-        skinTab.setOnClickListener(v -> showPage(false));
-        matchTab.setOnClickListener(v -> showPage(true));
+        starTab = tile(context, "明星选手", null, true, null);
+        historyTab = tile(context, "历史战绩", null, true, null);
+        skinTab.setOnClickListener(v -> showPage(0));
+        matchTab.setOnClickListener(v -> showPage(1));
+        starTab.setOnClickListener(v -> showPage(2));
+        historyTab.setOnClickListener(v -> showPage(3));
         navigation.addView(skinTab, cell(navigation, 38, 1));
         navigation.addView(matchTab, cell(navigation, 38, 1));
+        navigation.addView(starTab, cell(navigation, 38, 1));
+        navigation.addView(historyTab, cell(navigation, 38, 1));
         panel.addView(navigation, new LinearLayout.LayoutParams(-1, panel.dp(46)));
         skinPane = column(context);
         LinearLayout categories = row(context);
@@ -172,6 +182,38 @@ public final class SkinSelectionFragment extends Fragment {
         matchViewport.addView(matchPane, new ViewGroup.LayoutParams(-1, -2));
         matchViewport.setVisibility(View.GONE);
         panel.addView(matchViewport, new LinearLayout.LayoutParams(-1, 0, 1));
+        starViewport = new ScrollView(context);
+        starPane = column(context);
+        starInfo = tile(context, "", null, false, starViewport);
+        starPane.addView(starInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
+        starPane.addView(tile(context, "明星选手", null, false, starViewport), new LinearLayout.LayoutParams(-1, panel.dp(30)));
+        for (StarPlayers.Star star : StarPlayers.ALL) {
+            LinearLayout stars = row(context);
+            PixelTile name = tile(context, star.name(), null, false, starViewport);
+            name.framed = true;
+            starNames.put(star.id(), name);
+            stars.addView(name, cell(stars, 54, 2));
+            PixelTile addT = tile(context, "加入T", null, true, starViewport);
+            addT.setOnClickListener(v -> lobbyAction("hero:t:" + star.id()));
+            starAddT.put(star.id(), addT);
+            stars.addView(addT, cell(stars, 54, 1));
+            PixelTile addCT = tile(context, "加入CT", null, true, starViewport);
+            addCT.setOnClickListener(v -> lobbyAction("hero:ct:" + star.id()));
+            starAddCT.put(star.id(), addCT);
+            stars.addView(addCT, cell(stars, 54, 1));
+            starPane.addView(stars, new LinearLayout.LayoutParams(-1, panel.dp(64)));
+        }
+        PixelTile starBack = tile(context, "返回游戏", null, true, starViewport);
+        starBack.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
+        starPane.addView(starBack, new LinearLayout.LayoutParams(-1, panel.dp(42)));
+        starViewport.addView(starPane, new ViewGroup.LayoutParams(-1, -2));
+        starViewport.setVisibility(View.GONE);
+        panel.addView(starViewport, new LinearLayout.LayoutParams(-1, 0, 1));
+        historyViewport = new ScrollView(context);
+        historyPane = column(context);
+        historyViewport.addView(historyPane, new ViewGroup.LayoutParams(-1, -2));
+        historyViewport.setVisibility(View.GONE);
+        panel.addView(historyViewport, new LinearLayout.LayoutParams(-1, 0, 1));
         FrameLayout outer = new FrameLayout(context);
         background = new ImageView(context) {
             @Override
@@ -221,18 +263,20 @@ public final class SkinSelectionFragment extends Fragment {
         String id = !matchPage && isResumed() && MusicBoxes.group(current) ? selected.get(current.key) : null;
         preview.music.select(id == null || MusicBoxes.NONE.equals(id) ? null : id);
     }
-    private void showPage(boolean match) {
-        matchPage = match;
+    private void showPage(int page) {
+        matchPage = page != 0;
         updateMusic();
-        skinPane.setVisibility(match ? View.GONE : View.VISIBLE);
-        matchViewport.setVisibility(match ? View.VISIBLE : View.GONE);
-        skinTab.chosen = !match; matchTab.chosen = match;
-        leftSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, match ? 0 : 26));
-        rightSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, match ? 26 : 0));
-        ImageDrawable backdrop = new ImageDrawable("minestrike_skins", match ? "gui/match-background.png" : "gui/skin-background.png");
+        skinPane.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
+        matchViewport.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
+        starViewport.setVisibility(page == 2 ? View.VISIBLE : View.GONE);
+        historyViewport.setVisibility(page == 3 ? View.VISIBLE : View.GONE);
+        skinTab.chosen = page == 0; matchTab.chosen = page == 1; starTab.chosen = page == 2; historyTab.chosen = page == 3;
+        leftSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, page == 0 ? 26 : 0));
+        rightSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, page == 0 ? 0 : 26));
+        ImageDrawable backdrop = new ImageDrawable("minestrike_skins", page == 0 ? "gui/skin-background.png" : "gui/match-background.png");
         backdrop.setFilter(false); background.setImageDrawable(backdrop);
         fitBackground(background.getWidth(), background.getHeight());
-        if (match) lobbyAction("status");
+        if (page != 0) lobbyAction("status");
     }
     private void teamRow(Context context, int side) {
         LinearLayout line = row(context);
@@ -274,11 +318,14 @@ public final class SkinSelectionFragment extends Fragment {
     public void receiveLobby(MatchLobby.State state) { lobby = state; refreshLobby(); }
     private void refreshLobby() {
         if (roomInfo == null) return;
+        refreshHistory();
         String practiceTeam = ExpandedShopClient.practiceTeam;
         if (!practiceTeam.isEmpty()) {
             roomInfo.label = "Dust2 人机对战 · 当前阵营 " + practiceTeam.toUpperCase(Locale.ROOT);
             teamT.chosen = practiceTeam.equals("t");
             teamCT.chosen = practiceTeam.equals("ct");
+            refreshStars(lobby, false, new int[2]);
+            starInfo.label = "当前为练习模式";
             return;
         }
         if (readyInfo == null) return;
@@ -308,6 +355,7 @@ public final class SkinSelectionFragment extends Fragment {
             levels[i].chosen = LEVELS[i].equals(available ? lobby.difficulty() : "normal");
             levels[i].setEnabled(edit && lobby.botsEnabled());
         }
+        refreshStars(lobby, edit, counts);
         readyInfo.label = lobby == null ? "同步中" : "服务器人数：" + lobby.total() + (started ? "  比赛进行中" : "  已准备：" + lobby.readyCount());
         readyButton.label = started ? "比赛进行中" : lobby != null && lobby.ready() ? "取消准备" : "准备游戏";
         readyButton.chosen = lobby != null && lobby.ready();
@@ -316,6 +364,107 @@ public final class SkinSelectionFragment extends Fragment {
         endButton.label = lobby != null && lobby.ending() ? "撤回结束同意" : lobby != null && lobby.endCount() > 0 ? "同意结束游戏" : "发起结束游戏";
         endButton.chosen = lobby != null && lobby.ending(); endButton.setEnabled(started);
         if (lobby != null && !lobby.message().isEmpty()) lobbyMessage.label = lobby.message();
+    }
+
+    private void refreshHistory() {
+        if (historyPane == null) return;
+        var history = lobby == null || lobby.history() == null ? List.<MatchHistory.Entry>of() : lobby.history();
+        if (selectedHistory != null && history.stream().noneMatch(entry -> entry.id().equals(selectedHistory)))
+            selectedHistory = null;
+        StringBuilder signature = new StringBuilder(selectedHistory == null ? "" : selectedHistory).append('|');
+        for (MatchHistory.Entry entry : history)
+            signature.append(entry.id()).append(':').append(entry.tScore()).append(':').append(entry.ctScore()).append('|');
+        String current = signature.toString();
+        if (current.equals(historyKey)) return;
+        historyKey = current;
+        historyPane.removeAllViews();
+        Context context = requireContext();
+        PixelTile title = tile(context, "历史战绩", null, false, historyViewport);
+        historyPane.addView(title, new LinearLayout.LayoutParams(-1, title.dp(34)));
+        MatchHistory.Entry selected = null;
+        if (selectedHistory != null) {
+            for (MatchHistory.Entry entry : history)
+                if (entry.id().equals(selectedHistory)) { selected = entry; break; }
+        }
+        if (selected != null) {
+            addHistoryDetail(context, selected);
+            return;
+        }
+        PixelTile info = tile(context, history.isEmpty() ? "暂无历史战绩" : "共 " + history.size() + " 场比赛", null, false, historyViewport);
+        historyPane.addView(info, new LinearLayout.LayoutParams(-1, info.dp(30)));
+        for (MatchHistory.Entry entry : history) {
+            LinearLayout row = row(context);
+            PixelTile time = tile(context, entry.time(), null, false, historyViewport);
+            time.framed = true;
+            row.addView(time, cell(row, 38, 3));
+            PixelTile map = tile(context, entry.map() + "  T " + entry.tScore() + " : " + entry.ctScore() + " CT",
+                    null, false, historyViewport);
+            map.framed = true;
+            row.addView(map, cell(row, 38, 2));
+            PixelTile detail = tile(context, "详细", null, true, historyViewport);
+            detail.setOnClickListener(v -> { selectedHistory = entry.id(); refreshHistory(); });
+            row.addView(detail, cell(row, 38, 1));
+            historyPane.addView(row, new LinearLayout.LayoutParams(-1, row.dp(48)));
+        }
+        PixelTile back = tile(context, "返回游戏", null, true, historyViewport);
+        back.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
+        historyPane.addView(back, new LinearLayout.LayoutParams(-1, back.dp(42)));
+    }
+
+    private void addHistoryDetail(Context context, MatchHistory.Entry entry) {
+        PixelTile header = tile(context, entry.time() + "  " + entry.map() + "  T " + entry.tScore() + " : " + entry.ctScore() + " CT",
+                null, false, historyViewport);
+        historyPane.addView(header, new LinearLayout.LayoutParams(-1, header.dp(38)));
+        addHistoryTeam(context, "T 土匪", entry.players().stream().filter(p -> "T".equals(p.team())).toList());
+        addHistoryTeam(context, "CT 反恐", entry.players().stream().filter(p -> "CT".equals(p.team())).toList());
+        PixelTile list = tile(context, "返回列表", null, true, historyViewport);
+        list.setOnClickListener(v -> { selectedHistory = null; refreshHistory(); });
+        historyPane.addView(list, new LinearLayout.LayoutParams(-1, list.dp(42)));
+        PixelTile back = tile(context, "返回游戏", null, true, historyViewport);
+        back.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
+        historyPane.addView(back, new LinearLayout.LayoutParams(-1, back.dp(42)));
+    }
+
+    private void addHistoryTeam(Context context, String label, List<MatchHistory.Player> players) {
+        PixelTile title = tile(context, label, null, false, historyViewport);
+        historyPane.addView(title, new LinearLayout.LayoutParams(-1, title.dp(28)));
+        LinearLayout columns = row(context);
+        columns.addView(tile(context, "玩家", null, false, historyViewport), cell(columns, 26, 2));
+        columns.addView(tile(context, "K / D / A", null, false, historyViewport), cell(columns, 26, 2));
+        columns.addView(tile(context, "伤害", null, false, historyViewport), cell(columns, 26, 1));
+        columns.addView(tile(context, "Rating", null, false, historyViewport), cell(columns, 26, 1));
+        historyPane.addView(columns, new LinearLayout.LayoutParams(-1, columns.dp(30)));
+        for (MatchHistory.Player player : players) {
+            LinearLayout row = row(context);
+            row.addView(tile(context, player.name(), null, false, historyViewport), cell(row, 34, 2));
+            row.addView(tile(context, player.kills() + " / " + player.deaths() + " / " + player.assists(),
+                    null, false, historyViewport), cell(row, 34, 2));
+            row.addView(tile(context, String.format(Locale.ROOT, "%.0f", player.damage()), null, false, historyViewport),
+                    cell(row, 34, 1));
+            row.addView(tile(context, String.format(Locale.ROOT, "%.2f", player.rating()), null, false, historyViewport),
+                    cell(row, 34, 1));
+            historyPane.addView(row, new LinearLayout.LayoutParams(-1, row.dp(38)));
+        }
+    }
+
+    private void refreshStars(MatchLobby.State lobby, boolean edit, int[] counts) {
+        boolean available = lobby != null && lobby.available();
+        starInfo.label = lobby == null ? "同步中" : !available ? "当前存档没有 CS 比赛配置"
+                : !lobby.botsEnabled() ? "当前地图不支持人机"
+                : !edit ? "当前无法调整明星选手" : "选择阵营加入明星选手";
+        for (StarPlayers.Star star : StarPlayers.ALL) {
+            boolean present = lobby != null && lobby.seats() != null && lobby.seats().stream()
+                    .anyMatch(entry -> entry.bot() > 0 && star.name().equals(entry.name()));
+            PixelTile name = starNames.get(star.id());
+            if (name != null) {
+                name.label = present ? star.name() + "\n已上场" : star.name();
+                name.chosen = present;
+            }
+            PixelTile addT = starAddT.get(star.id());
+            if (addT != null) addT.setEnabled(edit && lobby.botsEnabled() && !present && counts[0] < 5);
+            PixelTile addCT = starAddCT.get(star.id());
+            if (addCT != null) addCT.setEnabled(edit && lobby.botsEnabled() && !present && counts[1] < 5);
+        }
     }
 
     public void receive(Map<String, String> choices, boolean locked, String message) {

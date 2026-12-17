@@ -38,5 +38,8 @@ public abstract class MatchLifecycleMixin implements MatchDamage.State {
     @Inject(method="startGame",at=@At("TAIL"))
     private void minestrike$start(CallbackInfo ci){MatchDamage.start((CSGameMap)(Object)this);}
     @Inject(method="resetGame",at=@At("HEAD"))
-    private void minestrike$end(CallbackInfo ci){MatchDamage.end((CSGameMap)(Object)this);}
+    private void minestrike$end(CallbackInfo ci){
+        MatchHistory.end((CSGameMap)(Object)this);
+        MatchDamage.end((CSGameMap)(Object)this);
+    }
 }

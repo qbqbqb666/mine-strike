@@ -83,7 +83,7 @@ public final class OfficialMatch {
             p.shop=(FPSMShop<ItemType>)map.getShop(p).orElseThrow();
             p.room=new TestSessions.State(map,CombatStats.settings(p),null,team.name,room.epoch,Map.of());
             var b=BotMod.BOT.get().m_20615_(level);
-            b.bind(p,team.name,difficulty);
+            b.bind(p,team.name,difficulty,round);
             b.m_7678_(pos.m_123341_()+.5,pos.m_123342_(),pos.m_123343_()+.5,team.name.equals("t")?-90:90,0);
             p.syncPose();
             if(!level.m_7967_(b))throw new IllegalStateException("无法创建 "+p.seat.name());

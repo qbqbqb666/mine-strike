@@ -70,10 +70,10 @@ final class BotVision {
         int id=e.m_19879_();
         boolean urgent=ai.hitDirection!=null||bot.m_20280_(e)<=36||t<ai.focusUntil&&id==ai.focusId;
         Notice n=noticed.get(id);
-        long ready=n==null||t-n.last>6?t+ai.difficulty.reaction(ai.perception):n.ready;
+        long ready=n==null||t-n.last>6?t+ai.difficulty.reaction(ai.perception,ai.hero(),ai.holdingSniper(),ai.weakMatch()):n.ready;
         if(urgent&&(n==null||!n.urgent||t-n.last>6)){
             long start=ai.hitDirection==null?t:Math.max(t-6,ai.hurtAt);
-            ready=Math.min(ready,start+ai.difficulty.urgent(ai.perception));
+            ready=Math.min(ready,start+ai.difficulty.urgent(ai.perception,ai.hero(),ai.holdingSniper(),ai.weakMatch()));
         }
         if(t<ready&&urgent&&ai.hitDirection==null&&pendingLook==null)pendingLook=e.m_146892_();
         noticed.put(id,new Notice(ready,t,urgent));

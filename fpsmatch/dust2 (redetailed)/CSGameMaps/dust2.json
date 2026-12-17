@@ -192,88 +192,6 @@
             "defaultCost": 2000
           }
         ],
-        "MYSTERY": [
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "superbwarfare:container",
-              "Count": 1,
-              "tag": {
-                "MineStrikeAllowDeploy": 1,
-                "MineStrikeBundleItems": [
-                  {
-                    "id": "superbwarfare:crowbar",
-                    "Count": 1,
-                    "tag": {
-                      "Damage": 0,
-                      "MineStrikeRoundOnly": 1
-                    }
-                  },
-                  {
-                    "id": "superbwarfare:creative_charging_station",
-                    "Count": 1,
-                    "tag": {
-                      "MineStrikeAllowDeploy": 1,
-                      "MineStrikeRoundOnly": 1
-                    }
-                  },
-                  {
-                    "id": "superbwarfare:small_shell_aa",
-                    "Count": 64,
-                    "tag": {
-                      "MineStrikeRoundOnly": 1
-                    }
-                  },
-                  {
-                    "id": "superbwarfare:medium_anti_air_missile",
-                    "Count": 4,
-                    "tag": {
-                      "MineStrikeRoundOnly": 1
-                    }
-                  }
-                ],
-                "BlockEntityTag": {
-                  "EntityType": "superbwarfare:lav_ad",
-                  "id": "superbwarfare:container"
-                },
-                "display": {
-                  "Name": "{\"text\":\"[LAV-AD \u9632\u7a7a\u8f66]\"}"
-                },
-                "MineStrikeRoundOnly": 1
-              }
-            },
-            "defaultCost": 12500
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "minecraft:scaffolding",
-              "Count": 1,
-              "tag": {
-                "MineStrikeAllowDeploy": 1,
-                "MineStrikeRoundOnly": 1
-              }
-            },
-            "defaultCost": 300
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "minecraft:golden_apple",
-              "Count": 1,
-              "tag": {
-                "MineStrikeRoundOnly": 1
-              }
-            },
-            "defaultCost": 600
-          }
-        ],
         "PISTOL": [
           {
             "maxBuyCount": 1,
@@ -371,6 +289,88 @@
                 "MaxDummyAmmo": 18,
                 "GunFireMode": "SEMI",
                 "GunCurrentAmmoCount": 6
+              }
+            },
+            "defaultCost": 600
+          }
+        ],
+        "MYSTERY": [
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "superbwarfare:container",
+              "Count": 1,
+              "tag": {
+                "MineStrikeAllowDeploy": 1,
+                "MineStrikeBundleItems": [
+                  {
+                    "id": "superbwarfare:crowbar",
+                    "Count": 1,
+                    "tag": {
+                      "Damage": 0,
+                      "MineStrikeRoundOnly": 1
+                    }
+                  },
+                  {
+                    "id": "superbwarfare:creative_charging_station",
+                    "Count": 1,
+                    "tag": {
+                      "MineStrikeAllowDeploy": 1,
+                      "MineStrikeRoundOnly": 1
+                    }
+                  },
+                  {
+                    "id": "superbwarfare:small_shell_aa",
+                    "Count": 64,
+                    "tag": {
+                      "MineStrikeRoundOnly": 1
+                    }
+                  },
+                  {
+                    "id": "superbwarfare:medium_anti_air_missile",
+                    "Count": 4,
+                    "tag": {
+                      "MineStrikeRoundOnly": 1
+                    }
+                  }
+                ],
+                "BlockEntityTag": {
+                  "EntityType": "superbwarfare:lav_ad",
+                  "id": "superbwarfare:container"
+                },
+                "display": {
+                  "Name": "{\"text\":\"[LAV-AD \u9632\u7a7a\u8f66]\"}"
+                },
+                "MineStrikeRoundOnly": 1
+              }
+            },
+            "defaultCost": 12500
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "minecraft:scaffolding",
+              "Count": 1,
+              "tag": {
+                "MineStrikeAllowDeploy": 1,
+                "MineStrikeRoundOnly": 1
+              }
+            },
+            "defaultCost": 300
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "minecraft:golden_apple",
+              "Count": 1,
+              "tag": {
+                "MineStrikeRoundOnly": 1
               }
             },
             "defaultCost": 600
@@ -790,85 +790,6 @@
             "defaultCost": 1500
           }
         ],
-        "MYSTERY": [
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "superbwarfare:container",
-              "Count": 1,
-              "tag": {
-                "MineStrikeAllowDeploy": 1,
-                "MineStrikeBundleItems": [
-                  {
-                    "id": "superbwarfare:crowbar",
-                    "Count": 1,
-                    "tag": {
-                      "Damage": 0,
-                      "MineStrikeRoundOnly": 1
-                    }
-                  },
-                  {
-                    "id": "superbwarfare:creative_charging_station",
-                    "Count": 1,
-                    "tag": {
-                      "MineStrikeAllowDeploy": 1,
-                      "MineStrikeRoundOnly": 1
-                    }
-                  },
-                  {
-                    "id": "superbwarfare:small_shell_aa",
-                    "Count": 64,
-                    "tag": {
-                      "MineStrikeRoundOnly": 1
-                    }
-                  },
-                  {
-                    "id": "superbwarfare:medium_anti_air_missile",
-                    "Count": 4,
-                    "tag": {
-                      "MineStrikeRoundOnly": 1
-                    }
-                  }
-                ],
-                "BlockEntityTag": {
-                  "EntityType": "superbwarfare:lav_ad",
-                  "id": "superbwarfare:container"
-                },
-                "display": {
-                  "Name": "{\"text\":\"[LAV-AD \u9632\u7a7a\u8f66]\"}"
-                },
-                "MineStrikeRoundOnly": 1
-              }
-            },
-            "defaultCost": 12500
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "minecraft:scaffolding",
-              "Count": 1,
-              "tag": {
-                "MineStrikeAllowDeploy": 1,
-                "MineStrikeRoundOnly": 1
-              }
-            },
-            "defaultCost": 300
-          },
-          {
-            "maxBuyCount": 1,
-            "groupId": -1,
-            "listenerModule": [],
-            "ItemStack": {
-              "id": "minecraft:golden_apple",
-              "Count": 1
-            },
-            "defaultCost": 600
-          }
-        ],
         "PISTOL": [
           {
             "maxBuyCount": 1,
@@ -964,6 +885,85 @@
                 "GunFireMode": "SEMI",
                 "GunCurrentAmmoCount": 6
               }
+            },
+            "defaultCost": 600
+          }
+        ],
+        "MYSTERY": [
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "superbwarfare:container",
+              "Count": 1,
+              "tag": {
+                "MineStrikeAllowDeploy": 1,
+                "MineStrikeBundleItems": [
+                  {
+                    "id": "superbwarfare:crowbar",
+                    "Count": 1,
+                    "tag": {
+                      "Damage": 0,
+                      "MineStrikeRoundOnly": 1
+                    }
+                  },
+                  {
+                    "id": "superbwarfare:creative_charging_station",
+                    "Count": 1,
+                    "tag": {
+                      "MineStrikeAllowDeploy": 1,
+                      "MineStrikeRoundOnly": 1
+                    }
+                  },
+                  {
+                    "id": "superbwarfare:small_shell_aa",
+                    "Count": 64,
+                    "tag": {
+                      "MineStrikeRoundOnly": 1
+                    }
+                  },
+                  {
+                    "id": "superbwarfare:medium_anti_air_missile",
+                    "Count": 4,
+                    "tag": {
+                      "MineStrikeRoundOnly": 1
+                    }
+                  }
+                ],
+                "BlockEntityTag": {
+                  "EntityType": "superbwarfare:lav_ad",
+                  "id": "superbwarfare:container"
+                },
+                "display": {
+                  "Name": "{\"text\":\"[LAV-AD \u9632\u7a7a\u8f66]\"}"
+                },
+                "MineStrikeRoundOnly": 1
+              }
+            },
+            "defaultCost": 12500
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "minecraft:scaffolding",
+              "Count": 1,
+              "tag": {
+                "MineStrikeAllowDeploy": 1,
+                "MineStrikeRoundOnly": 1
+              }
+            },
+            "defaultCost": 300
+          },
+          {
+            "maxBuyCount": 1,
+            "groupId": -1,
+            "listenerModule": [],
+            "ItemStack": {
+              "id": "minecraft:golden_apple",
+              "Count": 1
             },
             "defaultCost": 600
           }

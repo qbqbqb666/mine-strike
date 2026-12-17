@@ -6,9 +6,15 @@ import java.util.*;
 
 public final class MatchSeats {
     public record Seat(int index, String name, String portrait, int bot, boolean mine, UUID id) {}
-    public record Bot(UUID id, int number, int index, Map<String,String> choices) {
+    public record Bot(UUID id, int number, int index, Map<String,String> choices, String hero) {
+        public Bot(UUID id, int number, int index, Map<String,String> choices) {
+            this(id, number, index, choices, null);
+        }
         public String side() { return index < 5 ? "t" : "ct"; }
-        public String name() { return "BOT " + number; }
+        public String name() {
+            StarPlayers.Star star = StarPlayers.find(hero);
+            return star == null ? "BOT " + number : star.name();
+        }
     }
     private static final Map<UUID,Integer> humans = new LinkedHashMap<>();
     private static final Map<UUID,Map<String,String>> outfits = new HashMap<>();
@@ -88,6 +94,15 @@ public final class MatchSeats {
             int index = free(action.substring(4));
             if (index < 0) return "该阵营人数已满。";
             roster.put(index,new Bot(UUID.randomUUID(),next++,index,MineStrikeSkins.randomChoices()));
+        } else if (action.matches("hero:(t|ct):[a-z0-9_]+")) {
+            String[] parts = action.split(":");
+            StarPlayers.Star star = StarPlayers.find(parts[2]);
+            if (star == null) return "未知的明星选手。";
+            for (Bot bot : roster.values())
+                if (star.id().equals(bot.hero())) return "该明星选手已在场。";
+            int index = free(parts[1]);
+            if (index < 0) return "该阵营人数已满。";
+            roster.put(index, new Bot(UUID.randomUUID(), next++, index, MineStrikeSkins.randomChoices(), star.id()));
         } else if (action.matches("del:[0-9]:[0-9]{1,9}")) {
             int index = action.charAt(4)-'0';
             Bot bot = roster.get(index);

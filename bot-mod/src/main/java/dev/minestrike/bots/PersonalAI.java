@@ -44,6 +44,12 @@ public final class PersonalAI {
     private boolean responded;
     private boolean assisting;
     private Difficulty skill(){return difficulty==null?Difficulty.NORMAL:difficulty;}
+    String hero(){return player.hero();}
+    boolean weakMatch(){return player.weakMatch();}
+    boolean holdingSniper(){
+        var stack=player.m_21205_();
+        return stack.m_41720_() instanceof IGun&&Set.of("big","sniper").contains(PersonalShop.group(stack));
+    }
     private boolean inContact(){return vision.pendingLook!=null||contact>=0||hitDirection!=null||now()-hurtAt<8||now()<focusUntil;}
     boolean busy(){return inContact()||actions.planting()>0||actions.defusing();}
     boolean canHelp(){
@@ -254,7 +260,7 @@ public final class PersonalAI {
         boolean fresh=!listening(t)||soundKind.equals("ALLY")||direction.m_82526_(soundDirection)<.65;
         if(fresh){
             if(!listening(t)&&!busy()&&watch==null&&behavior.equals("guard"))priorLook=bot.m_20252_(1);
-            soundReady=t+skill().orient(perception)+(wall?2:0);
+            soundReady=t+skill().orient(perception,hero(),holdingSniper(),weakMatch())+(wall?2:0);
             responded=false;
             BotMod.LOG.info("[bot-sound] {} {} {} distance={} wall={} busy={}",bot.m_19879_(),t,kind,Math.round(distance),wall,busy());
         }
@@ -280,7 +286,7 @@ public final class PersonalAI {
         double sector=Math.PI/8;
         double angle=Math.rint(Math.atan2(d.f_82481_,d.f_82479_)/sector)*sector;
         long t=now();
-        if(hitDirection==null||t>=listenUntil)turnAt=t+(difficulty==null?2:skill().orient(perception));
+        if(hitDirection==null||t>=listenUntil)turnAt=t+(difficulty==null?2:skill().orient(perception,hero(),holdingSniper(),weakMatch()));
         hitDirection=new Vec3(Math.cos(angle),0,Math.sin(angle));
         listenUntil=Math.max(t,turnAt)+16;
         hurtAt=t;focusUntil=0;dirty=true;
@@ -582,7 +588,7 @@ public final class PersonalAI {
         }
         sensed=enemy;focusUntil=0;priorLook=null;
         hitDirection=null;shiftUntil=glanceUntil=0;seenAt=now();lastSeen=enemy.m_20182_();lastAim=TestBot.aimPoint(enemy);
-        if(aim!=null)shotAim=aim.sample(difficulty,seenAt,enemy.m_19879_(),bot.m_146892_(),lastSeen,enemy.m_20206_());
+        if(aim!=null)shotAim=aim.sample(difficulty,seenAt,enemy.m_19879_(),bot.m_146892_(),lastSeen,enemy.m_20206_(),holdingSniper(),weakMatch());
         if(contact!=enemy.m_19879_()||reportedAt==null||reportedAt.m_82557_(lastSeen)>9||dust!=null&&now()-lastReport>=20){
             lastReport=now();
             sighting(enemy);reportedAt=lastSeen;
@@ -637,7 +643,7 @@ public final class PersonalAI {
     }
     private void moveInContact(long t){
         if(t<nextMovement||t<evadeUntil||!bot.m_20096_())return;
-        var choice=skill().movement(movement.nextInt(100));
+        var choice=skill().movement(movement.nextInt(100),hero());
         nextMovement=t+skill().movementTicks(movement);
         actions.stopMove();
         if(choice==Difficulty.Movement.STAND)return;

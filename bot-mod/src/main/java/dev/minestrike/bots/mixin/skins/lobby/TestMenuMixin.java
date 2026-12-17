@@ -10,12 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 
 @Mixin(targets="dev.minestrike.skins.SkinSelectionFragment",remap=false)
 public abstract class TestMenuMixin {
-    @Shadow private void showPage(boolean match) { throw new AssertionError(); }
+    @Shadow private void showPage(int page) { throw new AssertionError(); }
     @Inject(method="onCreateView",at=@At("RETURN"))
     private void openPracticeTeams(LayoutInflater inflater,ViewGroup container,DataSet state,CallbackInfoReturnable<View> c) {
         if (BotClient.active && BotClient.openTeams) {
             BotClient.openTeams = false;
-            showPage(true);
+            showPage(1);
         }
     }
 }

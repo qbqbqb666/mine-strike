@@ -18,13 +18,18 @@ final class BotPlayer extends FakePlayer {
     TestSessions.State room;
     com.phasetranscrystal.fpsmatch.core.shop.FPSMShop<ItemType> shop;
     final dev.minestrike.skins.MatchSeats.Bot seat;
-    final double talent=Math.random()*2-1;
+    final double talent;
+    final boolean weakMatch;
 
     BotPlayer(ServerLevel level,dev.minestrike.skins.MatchSeats.Bot slot) {
         super(level,new GameProfile(slot.id(),slot.name()));
         seat=slot;
+        talent=StarHero.talent(slot.hero());
+        weakMatch=StarHero.rollWeakMatch(slot.hero());
     }
     boolean official(){return seat!=null;}
+    String hero(){return seat==null?null:seat.hero();}
+    boolean weakMatch(){return weakMatch;}
 
     static UUID freeSeat(ServerPlayer owner) {
         ServerLevel level=owner.m_284548_();
@@ -36,7 +41,7 @@ final class BotPlayer extends FakePlayer {
     }
     BotPlayer(TestBot bot,ServerPlayer owner) {
         super(owner.m_284548_(),new GameProfile(bot.m_20148_(),"Bot"+bot.m_20148_().toString().substring(0,8)));
-        seat=null;body=bot;
+        seat=null;body=bot;talent=Math.random()*2-1;weakMatch=false;
         var host=TestSessions.get(owner);
         shop=PracticeShop.forTeam(host.map(),bot.team(),false);
         var shops=new HashMap<String,PracticeShop>();

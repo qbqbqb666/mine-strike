@@ -70,8 +70,8 @@ public final class SkinNetwork {
         }
     }
     public record LobbyState(String json) {
-        public static void encode(LobbyState value, FriendlyByteBuf buf) { buf.m_130072_(value.json, 4096); }
-        public static LobbyState decode(FriendlyByteBuf buf) { return new LobbyState(buf.m_130136_(4096)); }
+        public static void encode(LobbyState value, FriendlyByteBuf buf) { buf.m_130072_(value.json, 262144); }
+        public static LobbyState decode(FriendlyByteBuf buf) { return new LobbyState(buf.m_130136_(262144)); }
         public static void handle(LobbyState value, Supplier<NetworkEvent.Context> supplier) {
             NetworkEvent.Context context = supplier.get();
             context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SkinClient.acceptLobby(value)));

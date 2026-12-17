@@ -82,15 +82,17 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
         m_6593_(net.minecraft.network.chat.Component.m_237113_(team().toUpperCase()+" BOT"));m_20340_(true);
         m_7678_(p.m_20185_(),p.m_20186_(),p.m_20189_(),p.m_146908_(),0);
     }
-    void bind(BotPlayer p,String side,Difficulty level) {
+    void bind(BotPlayer p,String side,Difficulty level,int round) {
         owner=p.m_20148_();m_20084_(owner);
         player=p;p.body=this;
         f_19804_.m_135381_(CT,side.equals("ct"));
         f_19804_.m_135381_(AGENT,AgentSkins.chosen(side,p.seat.choices()));
         combat=p.room.settings();
-        float max=combat==null?20:(float)combat.health();
+        float max=(combat==null?20:(float)combat.health())*(float)StarHero.healthMultiplier(p.hero());
+        double speed=0.25*StarHero.movementSpeedMultiplier(p.hero());
         for(LivingEntity actor:List.of(this,p)){
             actor.m_21051_(Attributes.f_22276_).m_22100_(max);
+            actor.m_21051_(Attributes.f_22279_).m_22100_(speed);
             actor.m_21153_(max);
         }
         for(EquipmentSlot slot:EquipmentSlot.values())m_21409_(slot,0);
@@ -98,7 +100,7 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
         actions=new BotActions(this,p);
         brain=new PersonalAI(this,p,actions);
         brain.difficulty=level;
-        brain.aim=new Difficulty.Aim(p.talent,new Random());
+        brain.aim=new Difficulty.Aim(p.talent,new Random(),p.hero(),round);
     }
     @Override public boolean m_20086_(CompoundTag tag) { return false; }
     @Override public boolean m_6785_(double distance) { return false; }
