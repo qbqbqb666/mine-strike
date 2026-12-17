@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 public final class SkinNetwork {
     private static final int MAX_JSON = 65536;
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            new ResourceLocation(MineStrikeSkins.ID, "main"), () -> "9", "9"::equals, "9"::equals);
+            new ResourceLocation(MineStrikeSkins.ID, "main"), () -> "10", "10"::equals, "10"::equals);
 
     public record Request(boolean save, String choices) {
         public static void encode(Request value, FriendlyByteBuf buf) {
@@ -55,6 +55,44 @@ public final class SkinNetwork {
             context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SkinClient.accept(value)));
             context.setPacketHandled(true);
         }
+    }
+
+    public record HistoryRequest(long request, String before) {
+        public static void encode(HistoryRequest value, FriendlyByteBuf buf) {
+            buf.writeLong(value.request);
+            buf.m_130072_(value.before, 64);
+        }
+        public static HistoryRequest decode(FriendlyByteBuf buf) {
+            return new HistoryRequest(buf.readLong(), buf.m_130136_(64));
+        }
+        public static void handle(HistoryRequest value, Supplier<NetworkEvent.Context> supplier) {
+            var context = supplier.get();
+            context.enqueueWork(() -> {
+                var player = context.getSender();
+                if (player != null && value.request != 0)
+                    MatchHistory.request(player, value.request, value.before);
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    public record HistoryReply(long request, String json) {
+        public static void encode(HistoryReply value, FriendlyByteBuf buf) {
+            buf.writeLong(value.request);
+            buf.m_130072_(value.json, 262144);
+        }
+        public static HistoryReply decode(FriendlyByteBuf buf) {
+            return new HistoryReply(buf.readLong(), buf.m_130136_(262144));
+        }
+        public static void handle(HistoryReply value, Supplier<NetworkEvent.Context> supplier) {
+            var context = supplier.get();
+            context.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> SkinClient.acceptHistory(value)));
+            context.setPacketHandled(true);
+        }
+    }
+
+    static void sendHistory(ServerPlayer player, long request, String json) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new HistoryReply(request, json));
     }
 
     public record LobbyAction(String action) {
@@ -230,6 +268,8 @@ public final class SkinNetwork {
         CHANNEL.registerMessage(14, ShopDeployable.class, ShopDeployable::encode, ShopDeployable::decode, ShopDeployable::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(15, RadarState.class, RadarState::encode, RadarState::decode, RadarState::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(16, Agents.class, Agents::encode, Agents::decode, Agents::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(17, HistoryRequest.class, HistoryRequest::encode, HistoryRequest::decode, HistoryRequest::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(18, HistoryReply.class, HistoryReply::encode, HistoryReply::decode, HistoryReply::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendShopShape(ServerPlayer player, int[] counts) {

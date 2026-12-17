@@ -15,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import java.util.*;
 
 public final class TestBot extends PathfinderMob implements BombDamage.PlayerBody {
+    private static final UUID HERO_SPEED=UUID.fromString("4f34cb29-66cb-440f-b591-c3722b84130d");
     private static final EntityDataAccessor<Boolean> CT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135035_);
     private static final EntityDataAccessor<String> AGENT=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_135030_);
     private static final EntityDataAccessor<Long> FLASH_UNTIL=SynchedEntityData.m_135353_(TestBot.class,EntityDataSerializers.f_244073_);
@@ -89,10 +90,13 @@ public final class TestBot extends PathfinderMob implements BombDamage.PlayerBod
         f_19804_.m_135381_(AGENT,AgentSkins.chosen(side,p.seat.choices()));
         combat=p.room.settings();
         float max=(combat==null?20:(float)combat.health())*(float)StarHero.healthMultiplier(p.hero());
-        double speed=0.25*StarHero.movementSpeedMultiplier(p.hero());
+        double speedBonus=StarHero.movementSpeedMultiplier(p.hero())-1;
         for(LivingEntity actor:List.of(this,p)){
             actor.m_21051_(Attributes.f_22276_).m_22100_(max);
-            actor.m_21051_(Attributes.f_22279_).m_22100_(speed);
+            var speed=actor.m_21051_(Attributes.f_22279_);
+            speed.m_22100_(0.25);
+            speed.m_22120_(HERO_SPEED);
+            if(speedBonus!=0)speed.m_22118_(new AttributeModifier(HERO_SPEED,"Star movement speed",speedBonus,AttributeModifier.Operation.MULTIPLY_TOTAL));
             actor.m_21153_(max);
         }
         for(EquipmentSlot slot:EquipmentSlot.values())m_21409_(slot,0);

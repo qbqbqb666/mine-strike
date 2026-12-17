@@ -94,14 +94,15 @@ public final class MatchSeats {
             int index = free(action.substring(4));
             if (index < 0) return "该阵营人数已满。";
             roster.put(index,new Bot(UUID.randomUUID(),next++,index,MineStrikeSkins.randomChoices()));
-        } else if (action.matches("hero:(t|ct):[a-z0-9_]+")) {
+        } else if (action.matches("hero:(t|ct|[0-9]):[a-z0-9_]+")) {
             String[] parts = action.split(":");
             StarPlayers.Star star = StarPlayers.find(parts[2]);
             if (star == null) return "未知的明星选手。";
             for (Bot bot : roster.values())
                 if (star.id().equals(bot.hero())) return "该明星选手已在场。";
-            int index = free(parts[1]);
+            int index = Character.isDigit(parts[1].charAt(0)) ? parts[1].charAt(0) - '0' : free(parts[1]);
             if (index < 0) return "该阵营人数已满。";
+            if (!empty(index)) return "该座位已有人。";
             roster.put(index, new Bot(UUID.randomUUID(), next++, index, MineStrikeSkins.randomChoices(), star.id()));
         } else if (action.matches("del:[0-9]:[0-9]{1,9}")) {
             int index = action.charAt(4)-'0';

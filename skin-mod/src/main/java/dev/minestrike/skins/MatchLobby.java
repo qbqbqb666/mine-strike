@@ -21,8 +21,7 @@ public final class MatchLobby {
     public record State(String map, boolean available, boolean started, String team,
                         int total, int readyCount, int endCount, int tCount, int ctCount,
                         boolean ready, boolean ending, String message, List<MatchSeats.Seat> seats,
-                        String difficulty, boolean editable, boolean botsEnabled,
-                        List<MatchHistory.Entry> history) {}
+                        String difficulty, boolean editable, boolean botsEnabled) {}
     public static CSGameMap map() {
         if (!FPSMCore.initialized()) return null;
         List<CSGameMap> maps = FPSMCore.getInstance().getMapByClass(CSGameMap.class);
@@ -58,8 +57,7 @@ public final class MatchLobby {
                 votes.readyCount(), votes.endCount(), (int) online.values().stream().filter("t"::equals).count(),
                 (int) online.values().stream().filter("ct"::equals).count(), votes.ready(id), votes.ending(id), message,
                 MatchSeats.snapshot(map,id,online), MatchSeats.difficulty(),
-                map != null && !map.isStart && !MapBaseline.busy(map), MatchSeats.supported(map),
-                MatchHistory.snapshot());
+                map != null && !map.isStart && !MapBaseline.busy(map), MatchSeats.supported(map));
         SkinNetwork.sendLobby(player, SkinCatalog.JSON.toJson(state));
     }
     public static void notifyAll(String message) { broadcast(message); }
@@ -154,6 +152,7 @@ public final class MatchLobby {
         votes.forget(event.getEntity().m_20148_());
     }
     @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+        MatchHistory.clear();
         MatchSeats.clear(); votes.clear(); managed.clear(); current = null; wasStarted = false; ticks = 0;
     }
 }

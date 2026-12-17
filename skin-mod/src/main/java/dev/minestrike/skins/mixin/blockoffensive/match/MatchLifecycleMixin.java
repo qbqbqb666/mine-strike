@@ -37,9 +37,17 @@ public abstract class MatchLifecycleMixin implements MatchDamage.State {
     public boolean minestrike$combatLive(){return !isWaiting&&!isPause&&!isWarmTime&&!isWaitingWinner;}
     @Inject(method="startGame",at=@At("TAIL"))
     private void minestrike$start(CallbackInfo ci){MatchDamage.start((CSGameMap)(Object)this);}
+    @Inject(method="leave",at=@At("HEAD"))
+    private void minestrike$leave(ServerPlayer player,CallbackInfo ci){
+        MatchHistory.leave((CSGameMap)(Object)this,player);
+    }
+    @Inject(method="switchTeams",at=@At("TAIL"))
+    private void minestrike$switched(CallbackInfo ci){
+        MatchHistory.switched((CSGameMap)(Object)this);
+    }
     @Inject(method="resetGame",at=@At("HEAD"))
     private void minestrike$end(CallbackInfo ci){
-        MatchHistory.end((CSGameMap)(Object)this);
+        MatchHistory.end((CSGameMap)(Object)this,isWaiting||isWarmTime);
         MatchDamage.end((CSGameMap)(Object)this);
     }
 }

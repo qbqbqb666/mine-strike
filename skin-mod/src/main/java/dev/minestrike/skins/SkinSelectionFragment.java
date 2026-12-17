@@ -26,17 +26,24 @@ public final class SkinSelectionFragment extends Fragment {
     private boolean matchPage;
     private MatchLobby.State lobby;
     private LinearLayout skinPane, matchPane, starPane, historyPane;
-    private PixelTile skinTab, matchTab, starTab, historyTab, roomInfo, teamT, teamCT, readyInfo, readyButton, endInfo, endButton, lobbyMessage, starInfo;
-    private ScrollView matchViewport, starViewport, historyViewport;
-    private String selectedHistory;
-    private String historyKey;
+    private PixelTile skinTab, matchTab, starToggle, historyTab, roomInfo, teamT, teamCT, readyInfo, readyButton, endInfo, endButton, lobbyMessage, starInfo;
+    private ScrollView matchViewport, historyViewport;
+    private PixelTile historyBack;
+    private final List<MatchHistory.Entry> history = new ArrayList<>();
+    private MatchHistory.Entry selectedHistory;
+    private static long historySequence;
+    private long historyRequest;
+    private String nextHistory = "";
+    private int historyScroll;
     private final PixelTile[] seats = new PixelTile[10], remove = new PixelTile[10], add = new PixelTile[2],
             teams = new PixelTile[2], levels = new PixelTile[3];
-    private final Map<String, PixelTile> starNames = new LinkedHashMap<>(), starAddT = new LinkedHashMap<>(),
-            starAddCT = new LinkedHashMap<>();
+    private final Map<String, PixelTile> starCards = new LinkedHashMap<>();
+    private PixelTile dragPreview, dragSource;
+    private int dragSeat = -1;
     private static final String[] LEVELS = {"easy","normal","hard"};
     private ImageView background;
-    private View leftSpace, rightSpace;
+    private View leftSpace;
+    private LinearLayout rightSpace;
     private final SkinCatalog catalog;
     private final Map<String, String> selected;
     private boolean locked;
@@ -73,15 +80,12 @@ public final class SkinSelectionFragment extends Fragment {
         LinearLayout navigation = row(context);
         skinTab = tile(context, "皮肤选择", null, true, null);
         matchTab = tile(context, "比赛阶段", null, true, null);
-        starTab = tile(context, "明星选手", null, true, null);
         historyTab = tile(context, "历史战绩", null, true, null);
         skinTab.setOnClickListener(v -> showPage(0));
         matchTab.setOnClickListener(v -> showPage(1));
-        starTab.setOnClickListener(v -> showPage(2));
-        historyTab.setOnClickListener(v -> showPage(3));
+        historyTab.setOnClickListener(v -> showPage(2));
         navigation.addView(skinTab, cell(navigation, 38, 1));
         navigation.addView(matchTab, cell(navigation, 38, 1));
-        navigation.addView(starTab, cell(navigation, 38, 1));
         navigation.addView(historyTab, cell(navigation, 38, 1));
         panel.addView(navigation, new LinearLayout.LayoutParams(-1, panel.dp(46)));
         skinPane = column(context);
@@ -138,7 +142,15 @@ public final class SkinSelectionFragment extends Fragment {
         matchViewport = new ScrollView(context);
         matchPane = column(context);
         roomInfo = tile(context, "", null, false, matchViewport);
-        matchPane.addView(roomInfo, new LinearLayout.LayoutParams(-1, panel.dp(30)));
+        FrameLayout matchHeader = new FrameLayout(context);
+        matchHeader.addView(roomInfo, new FrameLayout.LayoutParams(-1, -1));
+        starToggle = tile(context, "★ 明星档案", null, true, matchViewport);
+        starToggle.setOnClickListener(v -> showStars(!starToggle.chosen));
+        starToggle.setVisibility(View.GONE);
+        var small = new FrameLayout.LayoutParams(panel.dp(86), panel.dp(28), Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        small.setMargins(0, 0, panel.dp(3), 0);
+        matchHeader.addView(starToggle, small);
+        matchPane.addView(matchHeader, new LinearLayout.LayoutParams(-1, panel.dp(30)));
         matchPane.addView(tile(context, "选择阵营", null, false, matchViewport), new LinearLayout.LayoutParams(-1, panel.dp(26)));
         if (!ExpandedShopClient.practiceTeam.isEmpty()) {
             LinearLayout sides = row(context);
@@ -182,38 +194,26 @@ public final class SkinSelectionFragment extends Fragment {
         matchViewport.addView(matchPane, new ViewGroup.LayoutParams(-1, -2));
         matchViewport.setVisibility(View.GONE);
         panel.addView(matchViewport, new LinearLayout.LayoutParams(-1, 0, 1));
-        starViewport = new ScrollView(context);
-        starPane = column(context);
-        starInfo = tile(context, "", null, false, starViewport);
-        starPane.addView(starInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
-        starPane.addView(tile(context, "明星选手", null, false, starViewport), new LinearLayout.LayoutParams(-1, panel.dp(30)));
-        for (StarPlayers.Star star : StarPlayers.ALL) {
-            LinearLayout stars = row(context);
-            PixelTile name = tile(context, star.name(), null, false, starViewport);
-            name.framed = true;
-            starNames.put(star.id(), name);
-            stars.addView(name, cell(stars, 54, 2));
-            PixelTile addT = tile(context, "加入T", null, true, starViewport);
-            addT.setOnClickListener(v -> lobbyAction("hero:t:" + star.id()));
-            starAddT.put(star.id(), addT);
-            stars.addView(addT, cell(stars, 54, 1));
-            PixelTile addCT = tile(context, "加入CT", null, true, starViewport);
-            addCT.setOnClickListener(v -> lobbyAction("hero:ct:" + star.id()));
-            starAddCT.put(star.id(), addCT);
-            stars.addView(addCT, cell(stars, 54, 1));
-            starPane.addView(stars, new LinearLayout.LayoutParams(-1, panel.dp(64)));
-        }
-        PixelTile starBack = tile(context, "返回游戏", null, true, starViewport);
-        starBack.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
-        starPane.addView(starBack, new LinearLayout.LayoutParams(-1, panel.dp(42)));
-        starViewport.addView(starPane, new ViewGroup.LayoutParams(-1, -2));
-        starViewport.setVisibility(View.GONE);
-        panel.addView(starViewport, new LinearLayout.LayoutParams(-1, 0, 1));
         historyViewport = new ScrollView(context);
+        historyViewport.setFillViewport(true);
+        historyViewport.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+            if (y > oldY) loadEarlier();
+        });
+        historyViewport.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r-l != or-ol || b-t != ob-ot) {
+                fitHistory();
+                historyViewport.post(this::loadEarlier);
+            }
+        });
         historyPane = column(context);
+        historyPane.setPadding(0, panel.dp(10), 0, 0);
         historyViewport.addView(historyPane, new ViewGroup.LayoutParams(-1, -2));
         historyViewport.setVisibility(View.GONE);
         panel.addView(historyViewport, new LinearLayout.LayoutParams(-1, 0, 1));
+        historyBack = tile(context, "返回游戏", null, true, null);
+        historyBack.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
+        historyBack.setVisibility(View.GONE);
+        panel.addView(historyBack, new LinearLayout.LayoutParams(-1, panel.dp(42)));
         FrameLayout outer = new FrameLayout(context);
         background = new ImageView(context) {
             @Override
@@ -229,13 +229,52 @@ public final class SkinSelectionFragment extends Fragment {
         outer.addView(background, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout foreground = row(context);
         leftSpace = new View(context);
-        rightSpace = new View(context);
+        rightSpace = column(context);
+        rightSpace.setPadding(panel.dp(8), panel.dp(13), panel.dp(3), panel.dp(10));
+        starPane = new LinearLayout(context) {
+            @Override protected void onMeasure(int width, int height) {
+                int h = Math.min(MeasureSpec.getSize(height), MeasureSpec.getSize(width) + dp(31));
+                super.onMeasure(width, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            }
+        };
+        starPane.setOrientation(LinearLayout.VERTICAL);
+        starPane.setVisibility(View.GONE);
+        starPane.setPadding(panel.dp(6), 0, panel.dp(6), panel.dp(5));
+        ShapeDrawable paper = new ShapeDrawable();
+        paper.setColor(0xE6D9D4C8);
+        paper.setStroke(panel.dp(2), 0xA6514C42);
+        starPane.setBackground(paper);
+        starInfo = tile(context, "", null, false, null);
+        starPane.addView(starInfo, new LinearLayout.LayoutParams(-1, panel.dp(32)));
+        for (int i = 0; i < StarPlayers.ALL.size(); i += 3) {
+            LinearLayout line = row(context);
+            starPane.addView(line, new LinearLayout.LayoutParams(-1, 0, 1));
+            for (int j = i; j < Math.min(i + 3, StarPlayers.ALL.size()); j++) {
+                var star = StarPlayers.ALL.get(j);
+                PixelTile card = tile(context, star.name(), null, true, null);
+                card.starPhoto = StarPhoto.forPlayer(star.id());
+                card.setOnTouchListener((view, event) -> dragStar(card, star.id(), event));
+                starCards.put(star.id(), card);
+                var params = new LinearLayout.LayoutParams(0, -1, 1);
+                int gap = panel.dp(2);
+                params.setMargins(gap, gap, gap, gap);
+                line.addView(card, params);
+            }
+        }
+        var drawer = new LinearLayout.LayoutParams(-1, -2);
+        drawer.setMargins(0, panel.dp(44), 0, 0);
+        rightSpace.addView(starPane, drawer);
         foreground.addView(leftSpace, new LinearLayout.LayoutParams(0, -1, 26));
         foreground.addView(panel, new LinearLayout.LayoutParams(0, -1, 74));
         foreground.addView(rightSpace, new LinearLayout.LayoutParams(0, -1, 0));
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
         params.setMargins(outer.dp(12), outer.dp(12), outer.dp(12), outer.dp(12));
         outer.addView(foreground, params);
+        dragPreview = tile(context, "", null, false, null);
+        dragPreview.seat = 1;
+        dragPreview.framed = true;
+        dragPreview.setVisibility(View.INVISIBLE);
+        outer.addView(dragPreview, new FrameLayout.LayoutParams(panel.dp(64), panel.dp(64), Gravity.TOP | Gravity.LEFT));
         refresh();
         refreshLobby();
         skinTab.chosen = true;
@@ -247,11 +286,13 @@ public final class SkinSelectionFragment extends Fragment {
         if (drawable == null || width <= 0 || height <= 0) return;
         float scale = Math.max((float) width / drawable.getIntrinsicWidth(), (float) height / drawable.getIntrinsicHeight());
         Matrix matrix = new Matrix();
-        matrix.setScaleTranslate(scale, scale, matchPage ? width - drawable.getIntrinsicWidth() * scale : 0,
+        float offset = width - drawable.getIntrinsicWidth() * scale;
+        matrix.setScaleTranslate(scale, scale, historyTab.chosen ? offset / 2 : matchPage ? offset : 0,
                 (height - drawable.getIntrinsicHeight() * scale) / 2);
         background.setImageMatrix(matrix);
     }
     @Override public void onPause() {
+        cancelDrag();
         preview.music.select(null);
         super.onPause();
     }
@@ -268,15 +309,20 @@ public final class SkinSelectionFragment extends Fragment {
         updateMusic();
         skinPane.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
         matchViewport.setVisibility(page == 1 ? View.VISIBLE : View.GONE);
-        starViewport.setVisibility(page == 2 ? View.VISIBLE : View.GONE);
-        historyViewport.setVisibility(page == 3 ? View.VISIBLE : View.GONE);
-        skinTab.chosen = page == 0; matchTab.chosen = page == 1; starTab.chosen = page == 2; historyTab.chosen = page == 3;
-        leftSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, page == 0 ? 26 : 0));
-        rightSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, page == 0 ? 0 : 26));
-        ImageDrawable backdrop = new ImageDrawable("minestrike_skins", page == 0 ? "gui/skin-background.png" : "gui/match-background.png");
+        showStars(false);
+        starToggle.setVisibility(page == 1 && teamT == null ? View.VISIBLE : View.GONE);
+        historyViewport.setVisibility(page == 2 ? View.VISIBLE : View.GONE);
+        historyBack.setVisibility(page == 2 ? View.VISIBLE : View.GONE);
+        skinTab.chosen = page == 0; matchTab.chosen = page == 1; historyTab.chosen = page == 2;
+        int left = page == 0 ? 26 : page == 2 ? 13 : 0;
+        leftSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, left));
+        rightSpace.setLayoutParams(new LinearLayout.LayoutParams(0, -1, 26 - left));
+        String image = page == 0 ? "skin" : page == 1 ? "match" : "history";
+        ImageDrawable backdrop = new ImageDrawable("minestrike_skins", "gui/" + image + "-background.png");
         backdrop.setFilter(false); background.setImageDrawable(backdrop);
         fitBackground(background.getWidth(), background.getHeight());
-        if (page != 0) lobbyAction("status");
+        resetHistory();
+        if (page == 1) lobbyAction("status");
     }
     private void teamRow(Context context, int side) {
         LinearLayout line = row(context);
@@ -318,14 +364,11 @@ public final class SkinSelectionFragment extends Fragment {
     public void receiveLobby(MatchLobby.State state) { lobby = state; refreshLobby(); }
     private void refreshLobby() {
         if (roomInfo == null) return;
-        refreshHistory();
         String practiceTeam = ExpandedShopClient.practiceTeam;
         if (!practiceTeam.isEmpty()) {
             roomInfo.label = "Dust2 人机对战 · 当前阵营 " + practiceTeam.toUpperCase(Locale.ROOT);
             teamT.chosen = practiceTeam.equals("t");
             teamCT.chosen = practiceTeam.equals("ct");
-            refreshStars(lobby, false, new int[2]);
-            starInfo.label = "当前为练习模式";
             return;
         }
         if (readyInfo == null) return;
@@ -366,105 +409,191 @@ public final class SkinSelectionFragment extends Fragment {
         if (lobby != null && !lobby.message().isEmpty()) lobbyMessage.label = lobby.message();
     }
 
-    private void refreshHistory() {
-        if (historyPane == null) return;
-        var history = lobby == null || lobby.history() == null ? List.<MatchHistory.Entry>of() : lobby.history();
-        if (selectedHistory != null && history.stream().noneMatch(entry -> entry.id().equals(selectedHistory)))
-            selectedHistory = null;
-        StringBuilder signature = new StringBuilder(selectedHistory == null ? "" : selectedHistory).append('|');
-        for (MatchHistory.Entry entry : history)
-            signature.append(entry.id()).append(':').append(entry.tScore()).append(':').append(entry.ctScore()).append('|');
-        String current = signature.toString();
-        if (current.equals(historyKey)) return;
-        historyKey = current;
+    private void resetHistory() {
+        historyRequest = 0;
+        history.clear();
+        selectedHistory = null;
+        nextHistory = "";
         historyPane.removeAllViews();
-        Context context = requireContext();
-        PixelTile title = tile(context, "历史战绩", null, false, historyViewport);
-        historyPane.addView(title, new LinearLayout.LayoutParams(-1, title.dp(34)));
-        MatchHistory.Entry selected = null;
-        if (selectedHistory != null) {
-            for (MatchHistory.Entry entry : history)
-                if (entry.id().equals(selectedHistory)) { selected = entry; break; }
-        }
-        if (selected != null) {
-            addHistoryDetail(context, selected);
+        historyViewport.scrollTo(0, 0);
+        if (historyTab.chosen) requestHistory();
+    }
+
+    private void requestHistory() {
+        if (historyRequest != 0 || !historyTab.chosen || selectedHistory != null) return;
+        long request = historyRequest = ++historySequence;
+        String before = nextHistory;
+        Minecraft.m_91087_().execute(() -> SkinNetwork.CHANNEL.sendToServer(
+                new SkinNetwork.HistoryRequest(request, before)));
+    }
+
+    private void loadEarlier() {
+        if (!nextHistory.isEmpty() && !historyViewport.canScrollVertically(1)) requestHistory();
+    }
+
+    public void receiveHistory(long request, MatchHistory.Page page) {
+        if (!historyTab.chosen || !isAdded()) return;
+        if (request == 0) {
+            if (selectedHistory == null) resetHistory();
             return;
         }
-        PixelTile info = tile(context, history.isEmpty() ? "暂无历史战绩" : "共 " + history.size() + " 场比赛", null, false, historyViewport);
-        historyPane.addView(info, new LinearLayout.LayoutParams(-1, info.dp(30)));
-        for (MatchHistory.Entry entry : history) {
-            LinearLayout row = row(context);
-            PixelTile time = tile(context, entry.time(), null, false, historyViewport);
-            time.framed = true;
-            row.addView(time, cell(row, 38, 3));
-            PixelTile map = tile(context, entry.map() + "  T " + entry.tScore() + " : " + entry.ctScore() + " CT",
-                    null, false, historyViewport);
-            map.framed = true;
-            row.addView(map, cell(row, 38, 2));
-            PixelTile detail = tile(context, "详细", null, true, historyViewport);
-            detail.setOnClickListener(v -> { selectedHistory = entry.id(); refreshHistory(); });
-            row.addView(detail, cell(row, 38, 1));
-            historyPane.addView(row, new LinearLayout.LayoutParams(-1, row.dp(48)));
+        if (request != historyRequest) return;
+        historyRequest = 0;
+        if (page == null) {
+            nextHistory = "";
+            if (selectedHistory == null) historyMessage("读取失败，点击历史战绩重试");
+            return;
         }
-        PixelTile back = tile(context, "返回游戏", null, true, historyViewport);
-        back.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
-        historyPane.addView(back, new LinearLayout.LayoutParams(-1, back.dp(42)));
+        nextHistory = page.next();
+        history.addAll(page.entries());
+        if (selectedHistory != null) return;
+        if (history.isEmpty() && nextHistory.isEmpty()) historyMessage("暂无历史战绩");
+        for (var entry : page.entries()) historyHeader(entry, false);
+        fitHistory();
+        historyViewport.post(this::loadEarlier);
     }
 
-    private void addHistoryDetail(Context context, MatchHistory.Entry entry) {
-        PixelTile header = tile(context, entry.time() + "  " + entry.map() + "  T " + entry.tScore() + " : " + entry.ctScore() + " CT",
-                null, false, historyViewport);
-        historyPane.addView(header, new LinearLayout.LayoutParams(-1, header.dp(38)));
-        addHistoryTeam(context, "T 土匪", entry.players().stream().filter(p -> "T".equals(p.team())).toList());
-        addHistoryTeam(context, "CT 反恐", entry.players().stream().filter(p -> "CT".equals(p.team())).toList());
-        PixelTile list = tile(context, "返回列表", null, true, historyViewport);
-        list.setOnClickListener(v -> { selectedHistory = null; refreshHistory(); });
-        historyPane.addView(list, new LinearLayout.LayoutParams(-1, list.dp(42)));
-        PixelTile back = tile(context, "返回游戏", null, true, historyViewport);
-        back.setOnClickListener(v -> Minecraft.m_91087_().execute(() -> Minecraft.m_91087_().m_91152_(null)));
-        historyPane.addView(back, new LinearLayout.LayoutParams(-1, back.dp(42)));
+    private void historyMessage(String text) {
+        historyPane.addView(tile(requireContext(), text, null, false, historyViewport),
+                new LinearLayout.LayoutParams(-1, historyPane.dp(42)));
     }
 
-    private void addHistoryTeam(Context context, String label, List<MatchHistory.Player> players) {
-        PixelTile title = tile(context, label, null, false, historyViewport);
-        historyPane.addView(title, new LinearLayout.LayoutParams(-1, title.dp(28)));
-        LinearLayout columns = row(context);
-        columns.addView(tile(context, "玩家", null, false, historyViewport), cell(columns, 26, 2));
-        columns.addView(tile(context, "K / D / A", null, false, historyViewport), cell(columns, 26, 2));
-        columns.addView(tile(context, "伤害", null, false, historyViewport), cell(columns, 26, 1));
-        columns.addView(tile(context, "Rating", null, false, historyViewport), cell(columns, 26, 1));
-        historyPane.addView(columns, new LinearLayout.LayoutParams(-1, columns.dp(30)));
-        for (MatchHistory.Player player : players) {
-            LinearLayout row = row(context);
-            row.addView(tile(context, player.name(), null, false, historyViewport), cell(row, 34, 2));
-            row.addView(tile(context, player.kills() + " / " + player.deaths() + " / " + player.assists(),
-                    null, false, historyViewport), cell(row, 34, 2));
-            row.addView(tile(context, String.format(Locale.ROOT, "%.0f", player.damage()), null, false, historyViewport),
-                    cell(row, 34, 1));
-            row.addView(tile(context, String.format(Locale.ROOT, "%.2f", player.rating()), null, false, historyViewport),
-                    cell(row, 34, 1));
-            historyPane.addView(row, new LinearLayout.LayoutParams(-1, row.dp(38)));
+    private void historyHeader(MatchHistory.Entry entry, boolean detail) {
+        var local = Minecraft.m_91087_().f_91074_;
+        var mine = local == null ? null : HistoryPanel.viewer(entry, local.m_20148_(), local.m_36316_().getName());
+        Context context = requireContext();
+        PixelTile header = historyTile(context, HistoryPanel.header(entry, mine, detail));
+        header.setOnClickListener(v -> {
+            historyPane.removeAllViews();
+            if (detail) {
+                selectedHistory = null;
+                for (var record : history) historyHeader(record, false);
+                fitHistory();
+                historyViewport.post(() -> historyViewport.scrollTo(0, historyScroll));
+            } else {
+                historyScroll = historyViewport.getScrollY();
+                selectedHistory = entry;
+                historyViewport.scrollTo(0, 0);
+                historyHeader(entry, true);
+                fitHistory();
+            }
+        });
+        if (detail) {
+            historyTile(context, HistoryPanel.team(entry, mine, "T"));
+            historyTile(context, HistoryPanel.team(entry, mine, "CT"));
         }
+    }
+
+    private void fitHistory() {
+        int width = historyViewport.getWidth(), height = historyViewport.getHeight();
+        if (width <= 0 || height <= 0) return;
+        int count = historyPane.getChildCount(), total = 0;
+        for (int i = 0; i < count; i++) {
+            PixelTile tile = (PixelTile)historyPane.getChildAt(i);
+            if (tile.history == null) return;
+            total += tile.history.height();
+        }
+        float scale = Math.min(historyPane.dp(660) / 1320f, width / 1320f);
+        if (selectedHistory != null && total > 0)
+            scale = Math.min(scale, (height - historyPane.dp(10) * (count + 1)) / (float)total);
+        scale = Math.max(historyPane.dp(42) / 146f, scale);
+        for (int i = 0; i < count; i++) {
+            PixelTile tile = (PixelTile)historyPane.getChildAt(i);
+            var params = tile.getLayoutParams();
+            int h = (int)(tile.history.height() * scale);
+            if (params.height == h) continue;
+            params.height = h;
+            tile.setLayoutParams(params);
+        }
+    }
+
+    private PixelTile historyTile(Context context, HistoryPanel content) {
+        PixelTile view = tile(context, "", null, content.header(), historyViewport);
+        view.history = content;
+        var params = new LinearLayout.LayoutParams(-1, view.dp(content.height() / 2));
+        params.setMargins(view.dp(3), 0, view.dp(3), view.dp(10));
+        historyPane.addView(view, params);
+        return view;
+    }
+
+    private void showStars(boolean open) {
+        cancelDrag();
+        starToggle.chosen = open;
+        starPane.setVisibility(open ? View.VISIBLE : View.GONE);
+        if (open) matchViewport.scrollTo(0, 0);
     }
 
     private void refreshStars(MatchLobby.State lobby, boolean edit, int[] counts) {
-        boolean available = lobby != null && lobby.available();
-        starInfo.label = lobby == null ? "同步中" : !available ? "当前存档没有 CS 比赛配置"
-                : !lobby.botsEnabled() ? "当前地图不支持人机"
-                : !edit ? "当前无法调整明星选手" : "选择阵营加入明星选手";
-        for (StarPlayers.Star star : StarPlayers.ALL) {
-            boolean present = lobby != null && lobby.seats() != null && lobby.seats().stream()
-                    .anyMatch(entry -> entry.bot() > 0 && star.name().equals(entry.name()));
-            PixelTile name = starNames.get(star.id());
-            if (name != null) {
-                name.label = present ? star.name() + "\n已上场" : star.name();
-                name.chosen = present;
+        boolean supported = lobby != null && lobby.available() && lobby.botsEnabled();
+        boolean full = counts[0] + counts[1] == seats.length;
+        starInfo.label = lobby == null ? "同步中" : !supported ? "当前地图不支持人机"
+                : !edit ? "当前无法调整阵容" : full ? "队伍已满" : "拖动选手至队伍空位";
+        for (var star : StarPlayers.ALL) {
+            PixelTile card = starCards.get(star.id());
+            int side = 0;
+            if (supported) for (var entry : lobby.seats()) {
+                if (entry.bot() > 0 && star.name().equals(entry.name())) {
+                    side = entry.index() / 5 + 1;
+                    break;
+                }
             }
-            PixelTile addT = starAddT.get(star.id());
-            if (addT != null) addT.setEnabled(edit && lobby.botsEnabled() && !present && counts[0] < 5);
-            PixelTile addCT = starAddCT.get(star.id());
-            if (addCT != null) addCT.setEnabled(edit && lobby.botsEnabled() && !present && counts[1] < 5);
+            card.starSide = side;
+            card.setEnabled(supported && edit && !full && side == 0);
         }
+        if (dragSource != null && !dragSource.isEnabled()) cancelDrag();
+        else if (dragSeat >= 0 && !seats[dragSeat].isEnabled()) highlightSeat(-1);
+    }
+
+    private boolean dragStar(PixelTile card, String id, MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (!card.isEnabled() || !starToggle.chosen || event.isButtonPressed(MotionEvent.BUTTON_SECONDARY)) return false;
+            dragSource = card;
+            card.chosen = true;
+            dragPreview.label = card.label;
+            dragPreview.starPhoto = card.starPhoto;
+            dragPreview.setVisibility(View.VISIBLE);
+        }
+        if (dragSource != card) return false;
+        if (action == MotionEvent.ACTION_CANCEL) {
+            cancelDrag();
+            return true;
+        }
+        int x = Math.round(event.getRawX()), y = Math.round(event.getRawY());
+        var bounds = new icyllis.modernui.graphics.Rect();
+        int slot = -1;
+        for (int i = 0; i < seats.length; i++) {
+            PixelTile seat = seats[i];
+            if (seat.isEnabled() && seat.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+                slot = i;
+                break;
+            }
+        }
+        if (action == MotionEvent.ACTION_UP) {
+            cancelDrag();
+            if (slot >= 0 && card.isEnabled()) lobbyAction("hero:" + slot + ":" + id);
+        } else {
+            highlightSeat(slot);
+            int left = x - dragPreview.getWidth() / 2;
+            int top = Math.max(0, y - dragPreview.getHeight() - card.dp(6));
+            dragPreview.offsetLeftAndRight(left - dragPreview.getLeft());
+            dragPreview.offsetTopAndBottom(top - dragPreview.getTop());
+        }
+        return true;
+    }
+
+    private void highlightSeat(int slot) {
+        if (dragSeat >= 0) seats[dragSeat].dropTarget = false;
+        dragSeat = slot;
+        if (slot >= 0) seats[slot].dropTarget = true;
+    }
+
+    private void cancelDrag() {
+        if (dragSource == null) return;
+        highlightSeat(-1);
+        dragSource.chosen = false;
+        dragSource = null;
+        dragPreview.setVisibility(View.INVISIBLE);
     }
 
     public void receive(Map<String, String> choices, boolean locked, String message) {
@@ -554,6 +683,37 @@ public final class SkinSelectionFragment extends Fragment {
         return new PixelTile(context, label, item, button, clip);
     }
 
+    private record StarPhoto(ResourceLocation texture, int width, int height, int top) {
+        static StarPhoto forPlayer(String id) {
+            var texture = new ResourceLocation(MineStrikeSkins.ID, "textures/gui/stars/" + id + ".png");
+            return switch (id) {
+                case "donk" -> new StarPhoto(texture, 404, 559, 60);
+                case "monesy" -> new StarPhoto(texture, 402, 561, 60);
+                case "zywoo" -> new StarPhoto(texture, 406, 561, 60);
+                case "apex" -> new StarPhoto(texture, 406, 567, 60);
+                case "karrigan" -> new StarPhoto(texture, 406, 506, 6);
+                case "im" -> new StarPhoto(texture, 403, 561, 60);
+                case "bit" -> new StarPhoto(texture, 403, 561, 60);
+                case "niko" -> new StarPhoto(texture, 402, 559, 60);
+                case "heavygod" -> new StarPhoto(texture, 405, 506, 6);
+                default -> throw new IllegalArgumentException(id);
+            };
+        }
+
+        void draw(GuiGraphics g, int inset, int w, int h) {
+            int sourceWidth = width - 8;
+            int sourceHeight = Math.min(height - top - 60, Math.round((float) sourceWidth * h / w));
+            int imageWidth = Math.min(w, Math.round((float) sourceWidth * h / sourceHeight));
+            int x = (w-imageWidth)/2 + inset;
+            g.m_280411_(texture, x, inset, imageWidth, h, 4, top, sourceWidth, sourceHeight, width, height);
+            if (top < 55) {
+                int tagWidth = (imageWidth * 103 + sourceWidth - 1) / sourceWidth;
+                int tagHeight = (h * (56-top) + sourceHeight - 1) / sourceHeight;
+                g.m_280411_(texture, x, inset, tagWidth, tagHeight, 4, 57, 103, 28, width, height);
+            }
+        }
+    }
+
     private static final class PixelTile extends MinecraftSurfaceView implements MinecraftSurfaceView.Renderer {
         private static final ResourceLocation PIXEL_FONT = new ResourceLocation("minestrike_skins", "pixel");
         private volatile String label;
@@ -562,6 +722,10 @@ public final class SkinSelectionFragment extends Fragment {
         private volatile boolean chosen;
         private boolean largeText;
         private boolean framed, close;
+        private volatile StarPhoto starPhoto;
+        private volatile boolean dropTarget;
+        private volatile int starSide;
+        private HistoryPanel history;
         private MusicControls music;
         private int seat, crest, number;
         private final boolean button;
@@ -605,9 +769,19 @@ public final class SkinSelectionFragment extends Fragment {
                 graphics.m_280246_(1, 1, 1, alpha);
                 boolean pressed = button && isPressed() && isEnabled();
                 int edge = Math.max(1, Math.round(dp(2) / (float) guiScale));
+                if (history != null) {
+                    history.draw(graphics, w, h, isHovered() || pressed);
+                    return;
+                }
+                if (framed && seat != 0) pose.m_252880_(0, 0, 160);
                 if (button || framed) drawBlock(graphics, Math.round(w), Math.round(h), edge, pressed);
                 if (music != null) w = music.draw(graphics, w, h, edge);
                 if (pressed) pose.m_252880_(0, edge, 0);
+                StarPhoto photo = starPhoto;
+                if (photo != null) {
+                    drawStar(graphics, photo, Math.round(w), Math.round(h), edge);
+                    return;
+                }
                 if (seat != 0 || crest != 0 || close) {
                     drawSeat(graphics, Math.round(w), Math.round(h), edge);
                     return;
@@ -685,6 +859,30 @@ public final class SkinSelectionFragment extends Fragment {
             g.m_280262_();
             pose.m_85849_();
         }
+        private void drawStar(GuiGraphics g, StarPhoto photo, int w, int h, int e) {
+            int b = e * 2, iw = w - b * 2, ih = h * 3 / 4 - b;
+            if (iw <= 0 || ih <= 0) return;
+            int side = starSide;
+            int tint = side == 1 ? 0xFF905225 : side == 2 ? 0xFF345F7B
+                    : chosen || isHovered() && isEnabled() ? 0xFF637942 : 0xFF303337;
+            g.m_280509_(b, b, w-b, h-b, 0xFF1C2129);
+            photo.draw(g, b, iw, ih);
+            g.m_280262_();
+            g.m_280509_(b, b+ih, w-b, h-b, tint);
+            g.m_280509_(b, b+ih, w-b, b+ih+e, side == 1 ? 0xFFFFB55D : side == 2 ? 0xFF94D6FF : 0xFF777777);
+            caption(g, label, w, (h+ih)/2, h*.16f, chosen ? 0xFFFFFF96 : 0xFFFFFFFF);
+            if (side != 0) {
+                int size = Math.min(w, h) / 4;
+                var pose = g.m_280168_();
+                pose.m_85836_();
+                pose.m_252880_(w-b-size, b, 0);
+                g.m_280509_(0, 0, size, size, tint);
+                caption(g, side == 1 ? "T" : "CT", size, size/2, size*.64f, 0xFFFFFFFF);
+                pose.m_85849_();
+            }
+            g.m_280262_();
+        }
+
         private void drawSeat(GuiGraphics g,int w,int h,int e) {
             int x = w / 2, y = h / 2;
             if (close) {
@@ -698,10 +896,10 @@ public final class SkinSelectionFragment extends Fragment {
                 caption(g,label,w,h*5/6,h*.16f,0xFFFFFFFF);
             } else {
                 int b = e*2;
-                g.m_280509_(b,b,w-b,h-b,chosen ? 0xCC758348 : seat == 1 ? 0x55754727 : 0x55294561);
+                g.m_280509_(b,b,w-b,h-b,dropTarget ? 0xFF708837 : chosen ? 0xCC758348 : seat == 1 ? 0x55754727 : 0x55294561);
                 ResourceLocation portrait = agentPortrait;
                 if (portrait == null) {
-                    int r = Math.max(2,w/7), c = isEnabled() && isHovered() ? 0xFFFFFF90 : 0xFFECE9DB;
+                    int r = Math.max(2,w/7), c = dropTarget || isEnabled() && isHovered() ? 0xFFFFFF90 : 0xFFECE9DB;
                     g.m_280509_(x-e,y-r,x+e,y+r,c);
                     g.m_280509_(x-r,y-e,x+r,y+e,c);
                 } else {

@@ -3,6 +3,7 @@ import argparse
 import os
 import subprocess
 import zipfile
+import tempfile
 import json
 import re
 
@@ -35,6 +36,9 @@ subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), "Matc
 subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), "WeaponDamageTest",
                 str(weapon_inputs) if weapon_inputs.exists() else "--no-workbook",
                 str(next((pack / "mods").glob("mcs2_gunpack-*.jar")))], cwd=runtime, check=True)
+history_root = tempfile.mkdtemp(prefix="match-history-", dir=runtime)
+subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), "dev.minestrike.skins.HistoryStorageTest",
+                history_root], cwd=runtime, check=True)
 for name, extra in [("CombatSettingsTest", []), ("CombatEditorLayoutTest", [str(root / "build/combat-editor-preview.png")]), ("SkinDataTest", [str(root / "src/main/resources/default-skins.json")]), ("SkinNetworkTest", []), ("ShopAmmoTest", []), ("ReloadViewTest", []), ("AimReturnStateTest", []), ("MatchMovementTest", []), ("PreviewGeometryTest", []), ("dev.minestrike.skins.MusicControlsTest", []), ("MatchVotesTest", []), ("PageVisibilityTest", []), ("BaselineDataTest", []), ("ShopRowsTest", []), ("ShopLifecycleTest", []), ("InventoryPlanTest", []), ("RoundItemsTest", []), ("ShopDeploymentsTest", []), ("RadarPolicyTest", []), ("AudioPolicyTest", []), ("TrailGeometryTest", [])]:
     subprocess.run(["java", "-ea", "-cp", classpath + os.pathsep + str(tests), name, *extra], cwd=runtime, check=True)
 

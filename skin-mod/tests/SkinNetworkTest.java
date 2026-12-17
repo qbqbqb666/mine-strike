@@ -22,6 +22,12 @@ public class SkinNetworkTest {
             stateBytes.clear(); SkinNetwork.LobbyState.encode(lobby, stateBytes);
             if (!lobby.equals(SkinNetwork.LobbyState.decode(stateBytes))) throw new AssertionError("Lobby state round trip");
             stateBytes.clear();
+            var history = new SkinNetwork.HistoryRequest(2L, "1797502140000-" + java.util.UUID.randomUUID() + ".json");
+            requestBytes.clear(); SkinNetwork.HistoryRequest.encode(history, requestBytes);
+            if (!history.equals(SkinNetwork.HistoryRequest.decode(requestBytes))) throw new AssertionError("History cursor");
+            var page = new SkinNetwork.HistoryReply(2L, "对局".repeat(34000));
+            stateBytes.clear(); SkinNetwork.HistoryReply.encode(page, stateBytes);
+            if (!page.equals(SkinNetwork.HistoryReply.decode(stateBytes))) throw new AssertionError("History page");
             SkinNetwork.ShopShape shape = new SkinNetwork.ShopShape(new int[]{8,4,7,5,5,0});
             SkinNetwork.ShopShape.encode(shape,stateBytes);
             if (!java.util.Arrays.equals(shape.counts(),SkinNetwork.ShopShape.decode(stateBytes).counts())) throw new AssertionError("Independent counts round trip");

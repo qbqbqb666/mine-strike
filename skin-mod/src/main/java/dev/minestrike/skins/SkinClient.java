@@ -47,6 +47,14 @@ public final class SkinClient {
             MuiForgeApi.postToUiThread(() -> fragment.receiveLobby(snapshot));
     }
 
+    public static void acceptHistory(SkinNetwork.HistoryReply packet) {
+        if (Minecraft.m_91087_().f_91080_ instanceof icyllis.modernui.mc.MuiScreen screen
+                && screen.getFragment() instanceof SkinSelectionFragment fragment) {
+            var page = packet.json().isEmpty() ? null : SkinCatalog.JSON.fromJson(packet.json(), MatchHistory.Page.class);
+            MuiForgeApi.postToUiThread(() -> fragment.receiveHistory(packet.request(), page));
+        }
+    }
+
     public static void accept(SkinNetwork.State state) {
         SkinCatalog catalog = SkinCatalog.JSON.fromJson(state.catalog(), SkinCatalog.class);
         catalog.validate();
